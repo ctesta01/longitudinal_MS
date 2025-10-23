@@ -1,0 +1,19 @@
+---
+title: "Longitudinal_MS"
+output: html_document
+---
+
+```{r, code = readLines("00_dependencies.R")}
+```
+
+```{r, code = readLines("01_load_data.R")}
+```
+
+```{r, code = readLines("02_clean_data.R")}
+```
+
+```{r, code = readLines("04_plots_over_time.R")}
+```
+
+```{r, code = readLines("03_table1.R")}
+```
