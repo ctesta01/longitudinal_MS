@@ -1,0 +1,6 @@
+library(here)
+
+source(here("code/00_dependencies.R"))
+source(here("code/01_load_data.R"))
+source(here("code/02_clean_data.R"))
+source(here("code/03_table1.R"))
