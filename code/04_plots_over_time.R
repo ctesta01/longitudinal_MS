@@ -93,6 +93,13 @@ p_duration
 
 
 ggplot(spans_duration_top, aes(x = duration_days / 365.25, )) +
-  geom_histogram()
+  geom_histogram() +
+  xlab("Years")
 
 summary(spans_duration_top$duration_days / 365.25)
+
+
+
+
+
+
