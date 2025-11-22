@@ -144,7 +144,7 @@ climbqol <- climbqol |> score_mfis()
 # climbqol_complete <- climbqol[climbqol_complete, ]
 # climbqol_complete <- climbqol_complete |> select(starts_with("age"), starts_with("time_since_firstsymp"), mfis_total)
 
-climbqol_for_mfis_sl <- climbqol |> select(starts_with("age"),
+climbqol_for_mfis_sl <- climbqol |> select(id, starts_with("age"),
                                            starts_with("time_since_firstsymp"),
                                            mfis_total,
                                            mfis_total_mis)
@@ -169,13 +169,19 @@ sl_fit <- nadir::super_learner(
     gam1 = mfis_total ~ s(age) + s(time_since_firstsymp) + mfis_total_mis,
     gam2 = mfis_total ~ s(age, time_since_firstsymp) + mfis_total_mis,
     lmer1 = mfis_total ~ age*time_since_firstsymp + (1 | id) + mfis_total_mis,
-    lmer2 = mfis_total ~ age * time_since_firstsymp + (age | id) + mfis_total_mis
-  ))
+    lmer2 = mfis_total ~ age * time_since_firstsymp + (age | id) + mfis_total_mis,
+    lmer3 = mfis_total ~ age * time_since_firstsymp + (age + time_since_firstsymp | id) + mfis_total_mis
+  ),
+  cluster_ids = climbqol$id)
 
 sl_fit$learner_weights
 
 
-newdat <- expand.grid(age = age, age_firstsymp = age_firstsymp)
+steps <- 30
+age <- with(climbqol, seq(min(age), max(age), length = steps) )
+time_since_firstsymp <-  with(climbqol, seq(min(time_since_firstsymp), max(time_since_firstsymp), length = steps) )
+
+newdat <- expand.grid(age = age, time_since_firstsymp = time_since_firstsymp, mfis_total_mis = 0)
 newdat <- newdat |> mutate(
   age_bins = cut(age, c(0, 30, 40, 50, 60, 70, 100),
                  labels = c(
@@ -212,3 +218,173 @@ ggplot(
   geom_tile() +
   geom_contour(color = 'black') +
   scale_fill_viridis_c(option = 'magma')
+
+
+
+# male --------------------------------------------------------------------
+
+climbqol_for_mfis_sl <- climbqol |> select(id, starts_with("age"),
+                                           starts_with("time_since_firstsymp"),
+                                           sex,
+                                           mfis_total,
+                                           mfis_total_mis)
+
+climbqol_for_mfis_sl_male <- climbqol_for_mfis_sl |> filter(sex == 'M')
+
+sl_fit <- nadir::super_learner(
+  data = climbqol_for_mfis_sl_male ,
+  learners = list(
+    lm1 = lnr_lm,
+    lm2 = lnr_lm,
+    rf = lnr_rf,
+    xgb = lnr_xgboost,
+    gam1 = lnr_gam,
+    gam2 = lnr_gam,
+    lmer1 = lnr_lmer,
+    lmer2 = lnr_lmer,
+    lmer3 = lnr_lmer
+  ),
+  formulas = list(
+    .default = mfis_total ~ age + time_since_firstsymp + mfis_total_mis,
+    lm1 = mfis_total ~ age*time_since_firstsymp + mfis_total_mis,
+    lm2 = mfis_total ~ age_bins*time_since_firstsymp_bins + mfis_total_mis,
+    gam1 = mfis_total ~ s(age) + s(time_since_firstsymp) + mfis_total_mis,
+    gam2 = mfis_total ~ s(age, time_since_firstsymp) + mfis_total_mis,
+    lmer1 = mfis_total ~ age*time_since_firstsymp + (1 | id) + mfis_total_mis,
+    lmer2 = mfis_total ~ age * time_since_firstsymp + (age | id) + mfis_total_mis,
+    lmer3 = mfis_total ~ age * time_since_firstsymp + (age + time_since_firstsymp | id) + mfis_total_mis
+  ),
+  cluster_ids = climbqol_for_mfis_sl_male$id)
+
+sl_fit$learner_weights
+
+
+steps <- 30
+age <- with(climbqol, seq(min(age), max(age), length = steps) )
+time_since_firstsymp <-  with(climbqol, seq(min(time_since_firstsymp), max(time_since_firstsymp), length = steps) )
+
+newdat <- expand.grid(age = age, time_since_firstsymp = time_since_firstsymp, mfis_total_mis = 0)
+newdat <- newdat |> mutate(
+  age_bins = cut(age, c(0, 30, 40, 50, 60, 70, 100),
+                 labels = c(
+                   '[18, 30)',
+                   '[30, 40)',
+                   '[40, 50)',
+                   '[50, 60)',
+                   '[60, 70)',
+                   '[70, 82]')),
+  time_since_firstsymp_bins =
+    cut(time_since_firstsymp,
+        c(seq(0, 40, by = 10), 60),
+        labels = c(paste0(seq(0, 30, by=10), '-', seq(10, 40, by=10)), '40+')),
+  mfis_total = 0
+)
+
+surface_df <- data.frame(
+  age = newdat$age,
+  time_since_firstsymp = newdat$time_since_firstsymp,
+  MFIS_preds = predict(sl_fit, newdat))
+
+bad_indices <- outside_of_bulk_of_support_hdr(surface_df, climbqol,
+                                              cols = c('age', 'time_since_firstsymp'))
+
+surface_df <- surface_df[! bad_indices, ]
+
+ggplot(
+  data = surface_df,
+  aes(
+    x = age,
+    y = time_since_firstsymp,
+    fill = MFIS_preds,
+    z = MFIS_preds)) +
+  geom_tile() +
+  geom_contour(color = 'black') +
+  scale_fill_viridis_c(option = 'magma') +
+  ggtitle("Male")
+
+
+
+# female ------------------------------------------------------------------
+
+
+climbqol_for_mfis_sl <- climbqol |> select(id, starts_with("age"),
+                                           starts_with("time_since_firstsymp"),
+                                           sex,
+                                           mfis_total,
+                                           mfis_total_mis)
+
+climbqol_for_mfis_sl_female <- climbqol_for_mfis_sl |> filter(sex == 'F')
+
+sl_fit <- nadir::super_learner(
+  data = climbqol_for_mfis_sl_female ,
+  learners = list(
+    lm1 = lnr_lm,
+    lm2 = lnr_lm,
+    rf = lnr_rf,
+    xgb = lnr_xgboost,
+    gam1 = lnr_gam,
+    gam2 = lnr_gam,
+    lmer1 = lnr_lmer,
+    lmer2 = lnr_lmer,
+    lmer3 = lnr_lmer
+  ),
+  formulas = list(
+    .default = mfis_total ~ age + time_since_firstsymp + mfis_total_mis,
+    lm1 = mfis_total ~ age*time_since_firstsymp + mfis_total_mis,
+    lm2 = mfis_total ~ age_bins*time_since_firstsymp_bins + mfis_total_mis,
+    gam1 = mfis_total ~ s(age) + s(time_since_firstsymp) + mfis_total_mis,
+    gam2 = mfis_total ~ s(age, time_since_firstsymp) + mfis_total_mis,
+    lmer1 = mfis_total ~ age*time_since_firstsymp + (1 | id) + mfis_total_mis,
+    lmer2 = mfis_total ~ age * time_since_firstsymp + (age | id) + mfis_total_mis,
+    lmer3 = mfis_total ~ age * time_since_firstsymp + (age + time_since_firstsymp | id) + mfis_total_mis
+  ),
+  cluster_ids = climbqol_for_mfis_sl_female$id)
+
+sl_fit$learner_weights
+
+
+steps <- 30
+age <- with(climbqol, seq(min(age), max(age), length = steps) )
+time_since_firstsymp <-  with(climbqol, seq(min(time_since_firstsymp), max(time_since_firstsymp), length = steps) )
+
+newdat <- expand.grid(age = age, time_since_firstsymp = time_since_firstsymp, mfis_total_mis = 0)
+newdat <- newdat |> mutate(
+  age_bins = cut(age, c(0, 30, 40, 50, 60, 70, 100),
+                 labels = c(
+                   '[18, 30)',
+                   '[30, 40)',
+                   '[40, 50)',
+                   '[50, 60)',
+                   '[60, 70)',
+                   '[70, 82]')),
+  time_since_firstsymp_bins =
+    cut(time_since_firstsymp,
+        c(seq(0, 40, by = 10), 60),
+        labels = c(paste0(seq(0, 30, by=10), '-', seq(10, 40, by=10)), '40+')),
+  mfis_total = 0
+)
+
+surface_df <- data.frame(
+  age = newdat$age,
+  time_since_firstsymp = newdat$time_since_firstsymp,
+  MFIS_preds = predict(sl_fit, newdat))
+
+bad_indices <- outside_of_bulk_of_support_hdr(surface_df, climbqol,
+                                              cols = c('age', 'time_since_firstsymp'))
+
+surface_df <- surface_df[! bad_indices, ]
+
+ggplot(
+  data = surface_df,
+  aes(
+    x = age,
+    y = time_since_firstsymp,
+    fill = MFIS_preds,
+    z = MFIS_preds)) +
+  geom_tile() +
+  geom_contour(color = 'black') +
+  scale_fill_viridis_c(option = 'magma') +
+  ggtitle("Female")
+
+
+
