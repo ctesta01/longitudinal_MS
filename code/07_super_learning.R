@@ -1,390 +1,514 @@
 
 
-# process for super learning ----------------------------------------------
+
+# setup for SL ------------------------------------------------------------
+
+# useful for the CES-D models with random forest
+options(future.globals.maxSize = Inf)
+
+# process data in advance for super learning ----------------------------------------------
 
 climbqol_orig <- climbqol # copy the data in case we need original later
-climbqol$id <- factor(climbqol$id)
+climbqol_imputed <- completed_datasets[[1]]
+climbqol_imputed$id <- factor(climbqol$id)
+
+# make sure to include missing item counts so we can filter for those who
+# weren't originally missing more than 5 items
+climbqol_imputed$cesd_missing_count <- climbqol_orig$cesd_missing_count
+climbqol_imputed$mfis_missing_count <- climbqol_orig$mfis_missing_count
+
+# make sure we have disease category
+# TODO: this should have been in the imputation model
+climbqol_imputed$discate_desc <- climbqol_orig$discate_desc
+climbqol_imputed <- mutate(climbqol_imputed,
+                           discate_desc = forcats::fct_na_value_to_level(discate_desc, level = 'Unknown/Missing'))
 
 
 
-# handling missingness ----------------------------------------------------
+# common methods for super learning and results ---------------------------
 
-# reporting on missingness
-# ========================
+## --- common learners ---
 
+sl_learners <- list(
+  lm1   = lnr_lm,
+  lm2   = lnr_lm,
+  lm3   = lnr_lm,
+  rf    = lnr_rf,
+  xgb   = lnr_xgboost,
+  earth = lnr_earth,
+  gam1  = lnr_gam,
+  gam2  = lnr_gam,
+  lmer1 = lnr_lmer,
+  lmer2 = lnr_lmer,
+  lmer3 = lnr_lmer
+)
 
-mfis_items <- paste0("mfis_", 1:21)
+## --- formula factory: works for mfis / ces_d (or anything with *_total, *_total_mis) ---
 
-mfis_summary <- climbqol %>%
-  filter(! is.na(dob), ! is.na(firstsymp_year)) |>
-  # count how many items are non-missing per row
-  mutate(
-    n_items_non_missing = rowSums(!is.na(across(all_of(mfis_items)))),
-    all_items_missing    = n_items_non_missing == 0,
-    some_items_missing   = n_items_non_missing > 0 &
-      n_items_non_missing < length(mfis_items)
-  ) %>%
-  # restrict to rows where mfis_total is missing
-  filter(is.na(mfis_total)) %>%
-  summarise(
-    n_missing_total                 = n(),
-    n_missing_total_all_items_miss  = sum(all_items_missing),
-    n_missing_total_some_items_miss = sum(some_items_missing),
-    n_missing_total_no_items_miss   = sum(n_items_non_missing == length(mfis_items))
+make_sl_formulas <- function(outcome_total) {
+  # e.g. outcome_total = "mfis_total", outcome_mis = "mfis_total_mis"
+  f <- function(rhs) {
+    as.formula(paste(outcome_total, "~", rhs))
+  }
+
+  list(
+    .default = f("age + time_since_firstsymp"),
+    lm1      = f("age * time_since_firstsymp"),
+    lm2      = f("age_bins * time_since_firstsymp_bins"),
+    lm3      = f(paste0(
+      "cut(age, breaks = c(15, 30, 40, 50, 60, 70, 85), ",
+      "right = FALSE, include.lowest = TRUE) * ",
+      "cut(time_since_firstsymp, breaks = c(0, 10, 20, 30, 40, 55), ",
+      "right = FALSE, include.lowest = TRUE)")),
+    gam1     = f("s(age) + s(time_since_firstsymp)"),
+    gam2     = f("s(age, time_since_firstsymp)"),
+    lmer1    = f("age * time_since_firstsymp + (1 | id)"),
+    lmer2    = f("age * time_since_firstsymp + (age | id)"),
+    lmer3    = f("age * time_since_firstsymp + (age + time_since_firstsymp | id)")
   )
+}
 
-mfis_summary
-# so 1135 of 4891 observations are missing mfis_total
-# of those 1135, 1101 are missing ALL items in the MFIS instrument;
-# so I think it's completely fine to impute the mfis_total
+## --- prediction grid based on full dataset (re-use across groups) ---
 
-
-cesd_items <- paste0("ces_d_", 1:20)
-
-cesd_summary <- climbqol %>%
-  # count non-missing CES-D items
-  mutate(
-    n_items_non_missing = rowSums(!is.na(across(all_of(cesd_items)))),
-    all_items_missing    = n_items_non_missing == 0,
-    some_items_missing   = n_items_non_missing > 0 &
-      n_items_non_missing < length(cesd_items)
-  ) %>%
-  # restrict to rows where the total score is missing
-  filter(is.na(ces_d_total)) %>%
-  summarise(
-    n_missing_total                 = n(),
-    n_missing_total_all_items_miss  = sum(all_items_missing),
-    n_missing_total_some_items_miss = sum(some_items_missing),
-    n_missing_total_no_items_miss   = sum(n_items_non_missing == length(cesd_items))
+make_age_time_grid <- function(data, steps = 60) {
+  age_seq  <- with(data, seq(min(age), max(age), length.out = steps))
+  time_seq <- with(data, seq(min(time_since_firstsymp),
+                             max(time_since_firstsymp),
+                             length.out = steps))
+  expand.grid(
+    age = age_seq,
+    time_since_firstsymp = time_seq
   )
+}
 
-cesd_summary
-# on the other hand, ces_d_total is only missing for 110 values, most
-# of which (74) have some items but not all
+## --- plot helper (re-use for MFIS / CES-D, any group) ---
 
-
-# set missingness flags ---------------------------------------------------
-
-item_vars  <- c(mfis_items, cesd_items)
-
-# copy data for mice before creating missingness flags (don't need to impute those)
-data_for_mice <- climbqol |> select(
-  id, id_origin, question_date,
-  starts_with("qol"),
-  starts_with("msss"),
-  starts_with("ces_d"),
-  starts_with("mfis_"),
-  starts_with("pdq_"),
-  starts_with("mhi_"),
-  starts_with("efp_"),
-  starts_with("hwq_"),
-  starts_with("stai_"),
-  starts_with("wpai_"),
-  starts_with("tsqm_"),
-  sex, race_desc,
-  ethnicity_desc,
-  firstsymp_year,
-  starts_with("med_"),
-  age,
-  age_firstsymp,
-  time_since_firstsymp
-  )
-
-
-# set missingness flags
-climbqol <- climbqol %>%
-  mutate(
-    across(
-      all_of(c("mfis_total", "ces_d_total")),
-      ~ as.integer(is.na(.x)),
-      .names = "{.col}_mis"
+plot_surface_df <- function(surface_df, z_col, title = NULL, ylabel = "Years Since First Symptom") {
+  ggplot(
+    data = surface_df,
+    aes(
+      x = age,
+      y = time_since_firstsymp,
+      fill = .data[[z_col]],
+      z    = .data[[z_col]]
     )
+  ) +
+    geom_tile() +
+    ylab(ylabel) +
+    scale_fill_viridis_c(option = "magma") +
+    ggtitle(title %||% "")
+}
+
+
+
+# fit and plot SL surface -------------------------------------------------
+
+fit_surface_group <- function(data,
+                              outcome_total,   # e.g. "mfis_total" or "ces_d_total"
+                              # outcome_mis,     # e.g. "mfis_total_mis" or "ces_d_total_mis"
+                              grid_base,       # from make_age_time_grid(...)
+                              bad_indices,     # from outside_of_bulk_of_support_hdr(...)
+                              group_label = "Overall") {
+
+  formulas <- make_sl_formulas(outcome_total)
+
+  sl_fit <- nadir::super_learner(
+    data       = data,
+    learners   = sl_learners,
+    formulas   = formulas,
+    cluster_ids = data$id
+  )
+
+  # prepare grid with appropriate *_mis and id for prediction
+  newdat <- grid_base |>
+    mutate(
+      # !!outcome_mis := 0,
+      !!outcome_total := 0,
+      id = 0
+    )
+
+  z_name <- paste0(outcome_total, "_pred")
+
+  bad_indices <- outside_of_bulk_of_support_hdr(
+    newdat = data.frame(
+      age = grid_base$age,
+      time_since_firstsymp = grid_base$time_since_firstsymp
+    ),
+    data,
+    cols = c("age", "time_since_firstsymp")
+  )
+
+  newdat <- newdat[!bad_indices, ]
+
+
+  surface_df <- newdat |>
+    mutate(
+      !!z_name := as.numeric(predict(sl_fit, newdat))
+    )
+
+
+  plt <- plot_surface_df(surface_df, z_col = z_name, title = group_label)
+
+  list(
+    fit        = sl_fit,
+    surface_df = surface_df,
+    plot       = plt
+  )
+}
+
+
+# setup for MFIS analysis -------------------------------------------------
+
+# dataset for MFIS SL
+climbqol_for_mfis_sl <- climbqol_imputed |>
+  filter(mfis_missing_count <= 5) |>
+  select(
+    id,
+    starts_with("age"),
+    starts_with("time_since_firstsymp"),
+    mfis_total,
+    sex,
+    discate_desc
+  )
+
+# common grid & support indicator
+grid_base <- make_age_time_grid(climbqol)  # using original ranges
+
+
+# MFIS analyses -----------------------------------------------------------
+
+# overall
+mfis_overall <- fit_surface_group(
+  data         = climbqol_for_mfis_sl,
+  outcome_total = "mfis_total",
+  grid_base     = grid_base,
+  bad_indices   = bad_indices,
+  group_label   = "MFIS - Overall"
+)
+mfis_overall$fit$learner_weights
+mfis_overall$plot
+
+# male
+mfis_male <- fit_surface_group(
+  data         = filter(climbqol_for_mfis_sl, sex == "M"),
+  outcome_total = "mfis_total",
+  grid_base     = grid_base,
+  bad_indices   = bad_indices,
+  group_label   = "MFIS - Male"
+)
+mfis_male$fit$learner_weights
+mfis_male$plot
+
+# female
+mfis_female <- fit_surface_group(
+  data         = filter(climbqol_for_mfis_sl, sex == "F"),
+  outcome_total = "mfis_total",
+  grid_base     = grid_base,
+  bad_indices   = bad_indices,
+  group_label   = "MFIS - Female"
+)
+mfis_female$fit$learner_weights
+mfis_female$plot
+
+
+# primary & secondary progressive
+mfis_prim_sec <- fit_surface_group(
+  data = filter(
+    climbqol_for_mfis_sl,
+    discate_desc %in% c("Primary Progressive MS",
+                        "Secondary Progressive MS",
+                        "Progressive Relapsing MS")
+  ),
+  outcome_total = "mfis_total",
+  grid_base     = grid_base,
+  bad_indices   = bad_indices,
+  group_label   = "MFIS - Primary & Secondary Progressive MS"
+)
+mfis_prim_sec$fit$learner_weights
+mfis_prim_sec$plot
+
+
+# relapsing-remitting
+mfis_rrms <- fit_surface_group(
+  data = filter(
+    climbqol_for_mfis_sl,
+    discate_desc %in% c(
+      "Relapsing-Remitting MS",
+      "RIS - Clinically silent MS",
+      "Demyelinating Disease",
+      "Clinically Isolated Syndrome",
+      "Suspected MS"
+    )
+  ),
+  outcome_total = "mfis_total",
+  grid_base     = grid_base,
+  bad_indices   = bad_indices,
+  group_label   = "MFIS - Relapsing-Remitting MS"
+)
+mfis_rrms$fit$learner_weights
+mfis_rrms$plot
+
+
+
+# identify prediction ranges for MFIS -------------------------------------
+
+mfis_surfaces <- list(
+  overall = mfis_overall$surface_df,
+  male    = mfis_male$surface_df,
+  female  = mfis_female$surface_df,
+  prog    = mfis_prim_sec$surface_df,
+  rrms    = mfis_rrms$surface_df
+)
+
+# Identify the prediction column
+mfis_pred_col <- "mfis_total_pred"
+
+MFIS_global_min <- min(sapply(mfis_surfaces, \(df) min(df[[mfis_pred_col]], na.rm = TRUE)))
+MFIS_global_max <- max(sapply(mfis_surfaces, \(df) max(df[[mfis_pred_col]], na.rm = TRUE)))
+
+MFIS_limits <- c(MFIS_global_min, MFIS_global_max)
+MFIS_limits
+MFIS_limits_floor_ceil <- c(floor(MFIS_limits[1]), ceiling(MFIS_limits[2]))
+
+
+mfis_overall$plot + scale_fill_viridis_c(option = 'magma', limits = MFIS_limits_floor_ceil)
+mfis_male$plot + scale_fill_viridis_c(option = 'magma', limits = MFIS_limits_floor_ceil)
+mfis_female$plot + scale_fill_viridis_c(option = 'magma', limits = MFIS_limits_floor_ceil)
+mfis_prim_sec$plot + scale_fill_viridis_c(option = 'magma', limits = MFIS_limits_floor_ceil)
+mfis_rrms$plot + scale_fill_viridis_c(option = 'magma', limits = MFIS_limits_floor_ceil)
+
+
+
+
+# setup for CES-D analysis ------------------------------------------------
+
+# dataset for CESD SL
+climbqol_for_cesd_sl <- climbqol_imputed |>
+  filter(cesd_missing_count <= 5) |>
+  select(
+    id,
+    starts_with("age"),
+    starts_with("time_since_firstsymp"),
+    ces_d_total,
+    sex,
+    discate_desc
   )
 
 
-# ---------------------------------------------
-# 3. Initialize mice, then customize methods & predictorMatrix
-# ---------------------------------------------
 
-ini  <- mice(data_for_mice, m = 1, maxit = 0, print = FALSE)
-meth <- ini$method
-pred <- ini$predictorMatrix
+# CES-D analyses ----------------------------------------------------------
 
-pred[,] <- 0
-pred[item_vars, item_vars] <- 1
-diag(pred) <- 0  # an item does not predict itself
 
-# ---------------------------------------------
-# 4. Run mice with a SINGLE imputed dataset (m = 1)
-# ---------------------------------------------
+# overall
+cesd_overall <- fit_surface_group(
+  data         = climbqol_for_cesd_sl,
+  outcome_total = "ces_d_total",
+  grid_base     = grid_base,
+  bad_indices   = bad_indices,
+  group_label   = "CES-D - Overall"
+)
+cesd_overall$fit$learner_weights
+cesd_overall$plot
+cesd_overall$plot + scale_fill_viridis_c(option = 'a')
 
-imp <- mice(
-  data_for_mice,
-  m = 1,
-  method = meth,
-  predictorMatrix = pred,
-  maxit = 10,
-  seed = 2025,
-  print = FALSE
+# male
+cesd_male <- fit_surface_group(
+  data         = filter(climbqol_for_cesd_sl, sex == "M"),
+  outcome_total = "ces_d_total",
+  grid_base     = grid_base,
+  bad_indices   = bad_indices,
+  group_label   = "CES-D - Male"
+)
+cesd_male$fit$learner_weights
+cesd_male$plot + scale_fill_viridis_c(option = 'a')
+
+# female
+cesd_female <- fit_surface_group(
+  data         = filter(climbqol_for_cesd_sl, sex == "F"),
+  outcome_total = "ces_d_total",
+  grid_base     = grid_base,
+  bad_indices   = bad_indices,
+  group_label   = "CES-D - Female"
+)
+cesd_female$fit$learner_weights
+cesd_female$plot
+
+
+# primary & secondary progressive
+cesd_prim_sec <- fit_surface_group(
+  data = filter(
+    climbqol_for_cesd_sl,
+    discate_desc %in% c("Primary Progressive MS",
+                        "Secondary Progressive MS",
+                        "Progressive Relapsing MS")
+  ),
+  outcome_total = "ces_d_total",
+  grid_base     = grid_base,
+  bad_indices   = bad_indices,
+  group_label   = "CES-D - Primary & Secondary Progressive MS"
+)
+cesd_prim_sec$fit$learner_weights
+cesd_prim_sec$plot
+
+
+# relapsing-remitting
+cesd_rrms <- fit_surface_group(
+  data = filter(
+    climbqol_for_cesd_sl,
+    discate_desc %in% c(
+      "Relapsing-Remitting MS",
+      "RIS - Clinically silent MS",
+      "Demyelinating Disease",
+      "Clinically Isolated Syndrome",
+      "Suspected MS"
+    )
+  ),
+  outcome_total = "ces_d_total",
+  grid_base     = grid_base,
+  bad_indices   = bad_indices,
+  group_label   = "CES-D - Relapsing-Remitting MS"
+)
+cesd_rrms$fit$learner_weights
+cesd_rrms$plot
+
+
+# identify prediction ranges for CES-D -------------------------------------
+
+cesd_surfaces <- list(
+  overall = cesd_overall$surface_df,
+  male    = cesd_male$surface_df,
+  female  = cesd_female$surface_df,
+  prog    = cesd_prim_sec$surface_df,
+  rrms    = cesd_rrms$surface_df
 )
 
-climbqol_imp <- complete(imp, 1)
+# Identify the prediction column
+cesd_pred_col <- "ces_d_total_pred"
+
+cesd_global_min <- min(sapply(cesd_surfaces, \(df) min(df[[cesd_pred_col]], na.rm = TRUE)))
+cesd_global_max <- max(sapply(cesd_surfaces, \(df) max(df[[cesd_pred_col]], na.rm = TRUE)))
+
+cesd_limits <- c(cesd_global_min, cesd_global_max)
+cesd_limits
+cesd_limits_floor_ceil <- c(floor(cesd_limits[1]), ceiling(cesd_limits[2]))
 
 
-climbqol[, cesd_items] <- climbqol_imp[, cesd_items]
-climbqol[, mfis_items] <- climbqol_imp[, mfis_items]
-
-climbqol <- climbqol |> score_ces_d()
-climbqol <- climbqol |> score_mfis()
-
-# prep for super learner --------------------------------------------------
-
-
-# climbqol_complete <- complete.cases(climbqol[,c('age', 'time_since_firstsymp', 'mfis_total')])
-# climbqol_complete <- climbqol[climbqol_complete, ]
-# climbqol_complete <- climbqol_complete |> select(starts_with("age"), starts_with("time_since_firstsymp"), mfis_total)
-
-climbqol_for_mfis_sl <- climbqol |> select(id, starts_with("age"),
-                                           starts_with("time_since_firstsymp"),
-                                           mfis_total,
-                                           mfis_total_mis)
-
-sl_fit <- nadir::super_learner(
-  data = climbqol_for_mfis_sl,
-  learners = list(
-    lm1 = lnr_lm,
-    lm2 = lnr_lm,
-    rf = lnr_rf,
-    xgb = lnr_xgboost,
-    gam1 = lnr_gam,
-    gam2 = lnr_gam,
-    lmer1 = lnr_lmer,
-    lmer2 = lnr_lmer,
-    lmer3 = lnr_lmer
-    ),
-  formulas = list(
-    .default = mfis_total ~ age + time_since_firstsymp + mfis_total_mis,
-    lm1 = mfis_total ~ age*time_since_firstsymp + mfis_total_mis,
-    lm2 = mfis_total ~ age_bins*time_since_firstsymp_bins + mfis_total_mis,
-    gam1 = mfis_total ~ s(age) + s(time_since_firstsymp) + mfis_total_mis,
-    gam2 = mfis_total ~ s(age, time_since_firstsymp) + mfis_total_mis,
-    lmer1 = mfis_total ~ age*time_since_firstsymp + (1 | id) + mfis_total_mis,
-    lmer2 = mfis_total ~ age * time_since_firstsymp + (age | id) + mfis_total_mis,
-    lmer3 = mfis_total ~ age * time_since_firstsymp + (age + time_since_firstsymp | id) + mfis_total_mis
-  ),
-  cluster_ids = climbqol$id)
-
-sl_fit$learner_weights
-
-
-steps <- 30
-age <- with(climbqol, seq(min(age), max(age), length = steps) )
-time_since_firstsymp <-  with(climbqol, seq(min(time_since_firstsymp), max(time_since_firstsymp), length = steps) )
-
-newdat <- expand.grid(age = age, time_since_firstsymp = time_since_firstsymp, mfis_total_mis = 0)
-newdat <- newdat |> mutate(
-  age_bins = cut(age, c(0, 30, 40, 50, 60, 70, 100),
-                 labels = c(
-                   '[18, 30)',
-                   '[30, 40)',
-                   '[40, 50)',
-                   '[50, 60)',
-                   '[60, 70)',
-                   '[70, 82]')),
-  time_since_firstsymp_bins =
-    cut(time_since_firstsymp,
-        c(seq(0, 40, by = 10), 60),
-        labels = c(paste0(seq(0, 30, by=10), '-', seq(10, 40, by=10)), '40+')),
-  mfis_total = 0
-)
-
-surface_df <- data.frame(
-  age = newdat$age,
-  time_since_firstsymp = newdat$time_since_firstsymp,
-  MFIS_preds = predict(sl_fit, newdat))
-
-bad_indices <- outside_of_bulk_of_support_hdr(surface_df, climbqol,
-                                              cols = c('age', 'time_since_firstsymp'))
-
-surface_df <- surface_df[! bad_indices, ]
-
-ggplot(
-  data = surface_df,
-  aes(
-    x = age,
-    y = time_since_firstsymp,
-    fill = MFIS_preds,
-    z = MFIS_preds)) +
-  geom_tile() +
-  geom_contour(color = 'black') +
-  scale_fill_viridis_c(option = 'magma')
+cesd_overall$plot + scale_fill_viridis_c(option = 'a', limits = cesd_limits_floor_ceil)
+cesd_male$plot + scale_fill_viridis_c(option = 'a', limits = cesd_limits_floor_ceil)
+cesd_female$plot + scale_fill_viridis_c(option = 'a', limits = cesd_limits_floor_ceil)
+cesd_prim_sec$plot + scale_fill_viridis_c(option = 'a', limits = cesd_limits_floor_ceil)
+cesd_rrms$plot + scale_fill_viridis_c(option = 'a', limits = cesd_limits_floor_ceil)
 
 
 
-# male --------------------------------------------------------------------
+# format figures ----------------------------------------------------------
 
-climbqol_for_mfis_sl <- climbqol |> select(id, starts_with("age"),
-                                           starts_with("time_since_firstsymp"),
-                                           sex,
-                                           mfis_total,
-                                           mfis_total_mis)
+mfis_fig <-
+  { mfis_overall$plot + theme(legend.position = 'bottom') + labs(fill = 'Mean MFIS Predicted') +
+      mfis_male$plot + theme(legend.position = 'bottom') + labs(fill = 'Mean MFIS Predicted') +
+      mfis_female$plot + theme(legend.position = 'bottom') + labs(fill = 'Mean MFIS Predicted') +
+      mfis_prim_sec$plot + theme(legend.position = 'bottom') + labs(fill = 'Mean MFIS Predicted') + ggtitle("MFIS - Progressive MS") +
+      mfis_rrms$plot + theme(legend.position = 'bottom')} + labs(fill = 'Mean MFIS Predicted') +
+  plot_layout(design =
+                "1123
+                 1145") + plot_annotation(tag_levels = "A")
 
-climbqol_for_mfis_sl_male <- climbqol_for_mfis_sl |> filter(sex == 'M')
+mfis_fig
+ggsave("outputs/mfis_fig.png", width=12, height=6, scale = 1.25)
 
-sl_fit <- nadir::super_learner(
-  data = climbqol_for_mfis_sl_male ,
-  learners = list(
-    lm1 = lnr_lm,
-    lm2 = lnr_lm,
-    rf = lnr_rf,
-    xgb = lnr_xgboost,
-    gam1 = lnr_gam,
-    gam2 = lnr_gam,
-    lmer1 = lnr_lmer,
-    lmer2 = lnr_lmer,
-    lmer3 = lnr_lmer
-  ),
-  formulas = list(
-    .default = mfis_total ~ age + time_since_firstsymp + mfis_total_mis,
-    lm1 = mfis_total ~ age*time_since_firstsymp + mfis_total_mis,
-    lm2 = mfis_total ~ age_bins*time_since_firstsymp_bins + mfis_total_mis,
-    gam1 = mfis_total ~ s(age) + s(time_since_firstsymp) + mfis_total_mis,
-    gam2 = mfis_total ~ s(age, time_since_firstsymp) + mfis_total_mis,
-    lmer1 = mfis_total ~ age*time_since_firstsymp + (1 | id) + mfis_total_mis,
-    lmer2 = mfis_total ~ age * time_since_firstsymp + (age | id) + mfis_total_mis,
-    lmer3 = mfis_total ~ age * time_since_firstsymp + (age + time_since_firstsymp | id) + mfis_total_mis
-  ),
-  cluster_ids = climbqol_for_mfis_sl_male$id)
+mfis_fig2 <-
+  { mfis_overall$plot + theme(legend.position = 'bottom') +
+      scale_fill_viridis_c(option = 'magma', limits = MFIS_limits_floor_ceil) +
+      labs(fill = 'Mean MFIS Predicted') +
 
-sl_fit$learner_weights
+      mfis_male$plot + theme(legend.position = 'bottom') +
+      scale_fill_viridis_c(option = 'magma', limits = MFIS_limits_floor_ceil)  +
+      labs(fill = 'Mean MFIS Predicted') +
 
+      mfis_female$plot + theme(legend.position = 'bottom') +
+      scale_fill_viridis_c(option = 'magma', limits = MFIS_limits_floor_ceil)  +
+      labs(fill = 'Mean MFIS Predicted') +
 
-steps <- 30
-age <- with(climbqol, seq(min(age), max(age), length = steps) )
-time_since_firstsymp <-  with(climbqol, seq(min(time_since_firstsymp), max(time_since_firstsymp), length = steps) )
+      mfis_prim_sec$plot + theme(legend.position = 'bottom') +
+      scale_fill_viridis_c(option = 'magma', limits = MFIS_limits_floor_ceil)  +
+      labs(fill = 'Mean MFIS Predicted') +
+      ggtitle("MFIS - Progressive MS") +
 
-newdat <- expand.grid(age = age, time_since_firstsymp = time_since_firstsymp, mfis_total_mis = 0)
-newdat <- newdat |> mutate(
-  age_bins = cut(age, c(0, 30, 40, 50, 60, 70, 100),
-                 labels = c(
-                   '[18, 30)',
-                   '[30, 40)',
-                   '[40, 50)',
-                   '[50, 60)',
-                   '[60, 70)',
-                   '[70, 82]')),
-  time_since_firstsymp_bins =
-    cut(time_since_firstsymp,
-        c(seq(0, 40, by = 10), 60),
-        labels = c(paste0(seq(0, 30, by=10), '-', seq(10, 40, by=10)), '40+')),
-  mfis_total = 0
-)
+      mfis_rrms$plot + theme(legend.position = 'bottom') +
+      scale_fill_viridis_c(option = 'magma', limits = MFIS_limits_floor_ceil) +
+      labs(fill = 'Mean MFIS Predicted')
+    } +
+  plot_layout(design =
+                "1123
+                 1145", guides = 'collect') & theme(legend.position = 'bottom') &
+  plot_annotation(tag_levels = "A")
 
-surface_df <- data.frame(
-  age = newdat$age,
-  time_since_firstsymp = newdat$time_since_firstsymp,
-  MFIS_preds = predict(sl_fit, newdat))
+mfis_fig2
 
-bad_indices <- outside_of_bulk_of_support_hdr(surface_df, climbqol,
-                                              cols = c('age', 'time_since_firstsymp'))
+ggsave("outputs/mfis_fig2.png", width=12, height=6, scale = 1.25)
 
-surface_df <- surface_df[! bad_indices, ]
+cesd_fig <-
+  { cesd_overall$plot + theme(legend.position = 'bottom') +
+      scale_fill_viridis_c(option = 'a') +
+      labs(fill = 'Mean CES-D Predicted') +
+      cesd_male$plot + theme(legend.position = 'bottom') +
+      scale_fill_viridis_c(option = 'a')  +
+      labs(fill = 'Mean CES-D Predicted') +
 
-ggplot(
-  data = surface_df,
-  aes(
-    x = age,
-    y = time_since_firstsymp,
-    fill = MFIS_preds,
-    z = MFIS_preds)) +
-  geom_tile() +
-  geom_contour(color = 'black') +
-  scale_fill_viridis_c(option = 'magma') +
-  ggtitle("Male")
+      cesd_female$plot + theme(legend.position = 'bottom') +
+      scale_fill_viridis_c(option = 'a')  +
+      labs(fill = 'Mean CES-D Predicted') +
+
+      cesd_prim_sec$plot + theme(legend.position = 'bottom') +
+      ggtitle("CES-D - Progressive MS") +
+      scale_fill_viridis_c(option = 'a')  +
+      labs(fill = 'Mean CES-D Predicted') +
+      ggtitle("CES-D - Progressive MS") +
+
+      cesd_rrms$plot + theme(legend.position = 'bottom') +
+      scale_fill_viridis_c(option = 'a') +
+      labs(fill = 'Mean CES-D Predicted')
+  } +
+  plot_layout(design =
+                "1123
+                 1145") + plot_annotation(tag_levels = "A")
+
+cesd_fig
+
+ggsave("outputs/cesd_fig.png", width=12, height=6, scale = 1.25)
 
 
 
-# female ------------------------------------------------------------------
+cesd_fig2 <-
+  { cesd_overall$plot + theme(legend.position = 'bottom') +
+      scale_fill_viridis_c(option = 'a', limits = cesd_limits_floor_ceil) +
+      labs(fill = 'Mean CES-D Predicted') +
+
+      cesd_male$plot + theme(legend.position = 'bottom') +
+      scale_fill_viridis_c(option = 'a', limits = cesd_limits_floor_ceil)  +
+      labs(fill = 'Mean CES-D Predicted') +
+
+      cesd_female$plot + theme(legend.position = 'bottom') +
+      scale_fill_viridis_c(option = 'a', limits = cesd_limits_floor_ceil)  +
+      labs(fill = 'Mean CES-D Predicted') +
+
+      cesd_prim_sec$plot + theme(legend.position = 'bottom') +
+      scale_fill_viridis_c(option = 'a', limits = cesd_limits_floor_ceil)  +
+      labs(fill = 'Mean CES-D Predicted') +
+      ggtitle("CES-D - Progressive MS") +
+
+      cesd_rrms$plot + theme(legend.position = 'bottom') +
+      scale_fill_viridis_c(option = 'a', limits = cesd_limits_floor_ceil) +
+      labs(fill = 'Mean CES-D Predicted')
+    } +
+  plot_layout(design =
+                "1123
+                 1145", guides = 'collect') &
+  plot_annotation(tag_levels = "A") &
+  theme(legend.position = 'bottom')
 
 
-climbqol_for_mfis_sl <- climbqol |> select(id, starts_with("age"),
-                                           starts_with("time_since_firstsymp"),
-                                           sex,
-                                           mfis_total,
-                                           mfis_total_mis)
+cesd_fig2
 
-climbqol_for_mfis_sl_female <- climbqol_for_mfis_sl |> filter(sex == 'F')
-
-sl_fit <- nadir::super_learner(
-  data = climbqol_for_mfis_sl_female ,
-  learners = list(
-    lm1 = lnr_lm,
-    lm2 = lnr_lm,
-    rf = lnr_rf,
-    xgb = lnr_xgboost,
-    gam1 = lnr_gam,
-    gam2 = lnr_gam,
-    lmer1 = lnr_lmer,
-    lmer2 = lnr_lmer,
-    lmer3 = lnr_lmer
-  ),
-  formulas = list(
-    .default = mfis_total ~ age + time_since_firstsymp + mfis_total_mis,
-    lm1 = mfis_total ~ age*time_since_firstsymp + mfis_total_mis,
-    lm2 = mfis_total ~ age_bins*time_since_firstsymp_bins + mfis_total_mis,
-    gam1 = mfis_total ~ s(age) + s(time_since_firstsymp) + mfis_total_mis,
-    gam2 = mfis_total ~ s(age, time_since_firstsymp) + mfis_total_mis,
-    lmer1 = mfis_total ~ age*time_since_firstsymp + (1 | id) + mfis_total_mis,
-    lmer2 = mfis_total ~ age * time_since_firstsymp + (age | id) + mfis_total_mis,
-    lmer3 = mfis_total ~ age * time_since_firstsymp + (age + time_since_firstsymp | id) + mfis_total_mis
-  ),
-  cluster_ids = climbqol_for_mfis_sl_female$id)
-
-sl_fit$learner_weights
-
-
-steps <- 30
-age <- with(climbqol, seq(min(age), max(age), length = steps) )
-time_since_firstsymp <-  with(climbqol, seq(min(time_since_firstsymp), max(time_since_firstsymp), length = steps) )
-
-newdat <- expand.grid(age = age, time_since_firstsymp = time_since_firstsymp, mfis_total_mis = 0)
-newdat <- newdat |> mutate(
-  age_bins = cut(age, c(0, 30, 40, 50, 60, 70, 100),
-                 labels = c(
-                   '[18, 30)',
-                   '[30, 40)',
-                   '[40, 50)',
-                   '[50, 60)',
-                   '[60, 70)',
-                   '[70, 82]')),
-  time_since_firstsymp_bins =
-    cut(time_since_firstsymp,
-        c(seq(0, 40, by = 10), 60),
-        labels = c(paste0(seq(0, 30, by=10), '-', seq(10, 40, by=10)), '40+')),
-  mfis_total = 0
-)
-
-surface_df <- data.frame(
-  age = newdat$age,
-  time_since_firstsymp = newdat$time_since_firstsymp,
-  MFIS_preds = predict(sl_fit, newdat))
-
-bad_indices <- outside_of_bulk_of_support_hdr(surface_df, climbqol,
-                                              cols = c('age', 'time_since_firstsymp'))
-
-surface_df <- surface_df[! bad_indices, ]
-
-ggplot(
-  data = surface_df,
-  aes(
-    x = age,
-    y = time_since_firstsymp,
-    fill = MFIS_preds,
-    z = MFIS_preds)) +
-  geom_tile() +
-  geom_contour(color = 'black') +
-  scale_fill_viridis_c(option = 'magma') +
-  ggtitle("Female")
-
-
+ggsave("outputs/cesd_fig2.png", width=12, height=6, scale = 1.25)
 

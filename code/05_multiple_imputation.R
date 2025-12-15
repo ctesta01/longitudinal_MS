@@ -5,10 +5,6 @@
 ## - Passive imputation for sum scales (MFIS, CES-D)
 ## - 40 completed datasets stored in `completed_datasets`
 
-library(dplyr)
-library(mice)
-library(miceadds)
-
 ## ------------------------------------------------------------------
 ## 0. Define item and scale variables
 ## ------------------------------------------------------------------
@@ -113,13 +109,13 @@ meth["mfis_psychosocial"] <- "~ I(mfis_8 + mfis_9)"
 meth["mfis_total"] <- "~ I(mfis_physical + mfis_cognitive + mfis_psychosocial)"
 
 ## ------------------------------------------------------------------
-## 4. Predictor matrix: multilevel + rich / mutual prediction
+## 4. Predictor matrix: multilevel + mutual prediction
 ## ------------------------------------------------------------------
 ## Here:
 ##  - For each MFIS/CES-D item, we allow ALL other variables as predictors
 ##    (including other scales, demographics, meds, etc.), except itself.
 ##  - We mark `id` as the cluster id with value -2 in the predictor matrix.
-##    This follows the JSS example for 2L.norm, but now using 2l.pmm. :contentReference[oaicite:1]{index=1}
+##    This follows the JSS example for 2L.norm, but now using 2l.pmm.
 
 pred[,] <- 0
 
@@ -128,13 +124,10 @@ item_vars <- c(cesd_items, mfis_items)
 predictor_vars <- c(item_vars, 'sex', 'race_desc', 'ethnicity_desc', 'age', 'time_since_firstsymp')
 
 for (v in item_vars) {
-  pred[v, item_vars] <- 1              # allow all variables as predictors
-  pred[v, v] <- 0             # except itself
-  pred[v, "id"] <- -2         # id is the class (cluster) variable
+  pred[v, predictor_vars] <- 1 # allow all variables as predictors
+  pred[v, v] <- 0              # except itself
+  pred[v, "id"] <- -2          # id is the class (cluster) variable
 }
-
-## If you want to exclude some obvious non-predictors like question_date, you could do:
-## pred[item_vars, "question_date"] <- 0
 
 ## We don't set random slopes (no '2' values) here, just random intercepts via -2.
 
@@ -148,7 +141,7 @@ imp <- mice(
   data  = data_for_mice,
   m     = 40,
   method = meth,
-  pred   = pred,     # predictor matrix with -2 coding
+  pred   = pred,     # predictor matrix with -2 coding for cluster ids
   maxit  = 20,
   print  = TRUE
 )
@@ -160,10 +153,16 @@ imp <- mice(
 completed_datasets <- lapply(1:imp$m, function(i) complete(imp, action = i))
 names(completed_datasets) <- paste0("imp", seq_len(imp$m))
 
-## Optional: save
-## saveRDS(imp,                 here("intermediate_outputs/mi_mfis_cesd_mids_2lpmm.Rds"))
-## saveRDS(completed_datasets, here("intermediate_outputs/mi_mfis_cesd_completed_list_2lpmm.Rds"))
+## Done by hand: Save to project locally
+# saveRDS(imp,                here("intermediate_outputs/mi_mfis_cesd_mids_2lpmm.Rds"))
+# saveRDS(completed_datasets, here("intermediate_outputs/mi_mfis_cesd_completed_list_2lpmm.Rds"))
 
-## Optional: save to disk
-## saveRDS(imp,                 here("intermediate_outputs/mi_mfis_cesd_mids_2lpm.Rds"))
-## saveRDS(completed_datasets, here("intermediate_outputs/mi_mfis_cesd_completed_list_2lpm.Rds"))
+
+
+## ------------------------------------------------------------------
+## 7. Diagnostic Plots
+## ------------------------------------------------------------------
+
+# plot(imp)
+# densityplot(imp, ~ mfis_total)
+# densityplot(imp, ~ ces_d_total)

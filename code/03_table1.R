@@ -11,19 +11,15 @@ climbqol_prepped_for_table1 <- climbqol %>%
 
 # summarize to one record per participant
 climbqol_summary_for_table1 <- climbqol_prepped_for_table1 %>%
-  group_by(id, sex, race_desc, ethnicity_desc, birth_year) %>%
+  group_by(id, sex, race_desc, ethnicity_desc, birth_year, discate_desc) %>%
   summarize(
     age = min(age, na.rm = TRUE),
     time_since_first_symptom = mean(time_since_first_symptom, na.rm = TRUE),
     n_measurements = n(),
     followup_years = time_length(interval(min(question_date), max(question_date)), "years"),
+    discate_desc = discate_desc[1],
     .groups = "drop"
   )
-
-# climbqol_summary_for_table1 <- climbqol_summary_for_table1 %>%
-#   mutate(race_ethnicity = if_else(!is.na(ethnicity_desc),
-#                                   paste(race_desc, ethnicity_desc, sep = ", "),
-#                                   race_desc))
 
 tbl1 <- climbqol_summary_for_table1 %>%
   select(
@@ -34,7 +30,8 @@ tbl1 <- climbqol_summary_for_table1 %>%
     ethnicity_desc,
     time_since_first_symptom,
     n_measurements,
-    followup_years
+    followup_years,
+    discate_desc
   ) %>%
   tbl_summary(
     statistic = list(all_continuous() ~ "{mean} ({sd})",
@@ -50,7 +47,8 @@ tbl1 <- climbqol_summary_for_table1 %>%
       ethnicity_desc ~ "Ethnicity Group",
       time_since_first_symptom ~ "Time since first symptom (years)",
       n_measurements ~ "Number of measurements",
-      followup_years ~ "Length of follow-up (years)"
+      followup_years ~ "Length of follow-up (years)",
+      discate_desc ~ "Disease Status at First Visit"
     ),
     missing = "no"
   ) %>%
@@ -59,6 +57,8 @@ tbl1 <- climbqol_summary_for_table1 %>%
   bold_labels()
 
 tbl1
+
+gt::gtsave(as_gt(tbl1), "outputs/table1.docx")
 
 
 climbqol |>

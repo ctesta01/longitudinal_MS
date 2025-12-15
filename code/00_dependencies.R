@@ -7,4 +7,6 @@ library(gtsummary)
 library(nadir)
 library(mice)
 library(miceadds)
-
+library(gt)
+library(gtsummary)
+library(patchwork)
