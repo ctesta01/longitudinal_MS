@@ -20,8 +20,10 @@ climbqol_imputed$mfis_missing_count <- climbqol_orig$mfis_missing_count
 # make sure we have disease category
 # TODO: this should have been in the imputation model
 climbqol_imputed$discate_desc <- climbqol_orig$discate_desc
-climbqol_imputed <- mutate(climbqol_imputed,
-                           discate_desc = forcats::fct_na_value_to_level(discate_desc, level = 'Unknown/Missing'))
+climbqol_imputed <- mutate(
+  climbqol_imputed,
+  discate_desc = forcats::fct_na_value_to_level(discate_desc, level = 'Unknown/Missing')
+)
 
 
 
@@ -188,6 +190,8 @@ mfis_overall <- fit_surface_group(
 mfis_overall$fit$learner_weights
 mfis_overall$plot
 
+saveRDS(mfis_overall, here("intermediate_outputs/sl_fits/mfis_overall_sl.rds"))
+
 # male
 mfis_male <- fit_surface_group(
   data         = filter(climbqol_for_mfis_sl, sex == "M"),
@@ -198,6 +202,7 @@ mfis_male <- fit_surface_group(
 )
 mfis_male$fit$learner_weights
 mfis_male$plot
+saveRDS(mfis_male, here("intermediate_outputs/sl_fits/mfis_male_sl.rds"))
 
 # female
 mfis_female <- fit_surface_group(
@@ -209,6 +214,7 @@ mfis_female <- fit_surface_group(
 )
 mfis_female$fit$learner_weights
 mfis_female$plot
+saveRDS(mfis_female, here("intermediate_outputs/sl_fits/mfis_female_sl.rds"))
 
 
 # primary & secondary progressive
@@ -226,7 +232,7 @@ mfis_prim_sec <- fit_surface_group(
 )
 mfis_prim_sec$fit$learner_weights
 mfis_prim_sec$plot
-
+saveRDS(mfis_prim_sec, here("intermediate_outputs/sl_fits/mfis_prim_sec_sl.rds"))
 
 # relapsing-remitting
 mfis_rrms <- fit_surface_group(
@@ -247,6 +253,7 @@ mfis_rrms <- fit_surface_group(
 )
 mfis_rrms$fit$learner_weights
 mfis_rrms$plot
+saveRDS(mfis_rrms, here("intermediate_outputs/sl_fits/mfis_rrms_sl.rds"))
 
 
 
@@ -311,6 +318,8 @@ cesd_overall$fit$learner_weights
 cesd_overall$plot
 cesd_overall$plot + scale_fill_viridis_c(option = 'a')
 
+saveRDS(cesd_overall, here("intermediate_outputs/sl_fits/cesd_overall_sl.rds"))
+
 # male
 cesd_male <- fit_surface_group(
   data         = filter(climbqol_for_cesd_sl, sex == "M"),
@@ -321,6 +330,7 @@ cesd_male <- fit_surface_group(
 )
 cesd_male$fit$learner_weights
 cesd_male$plot + scale_fill_viridis_c(option = 'a')
+saveRDS(cesd_male, here("intermediate_outputs/sl_fits/cesd_male_sl.rds"))
 
 # female
 cesd_female <- fit_surface_group(
@@ -332,6 +342,7 @@ cesd_female <- fit_surface_group(
 )
 cesd_female$fit$learner_weights
 cesd_female$plot
+saveRDS(cesd_female, here("intermediate_outputs/sl_fits/cesd_female_sl.rds"))
 
 
 # primary & secondary progressive
@@ -349,6 +360,7 @@ cesd_prim_sec <- fit_surface_group(
 )
 cesd_prim_sec$fit$learner_weights
 cesd_prim_sec$plot
+saveRDS(cesd_prim_sec, here("intermediate_outputs/sl_fits/cesd_prim_sec_sl.rds"))
 
 
 # relapsing-remitting
@@ -370,6 +382,7 @@ cesd_rrms <- fit_surface_group(
 )
 cesd_rrms$fit$learner_weights
 cesd_rrms$plot
+saveRDS(cesd_rrms, here("intermediate_outputs/sl_fits/cesd_rrms_sl.rds"))
 
 
 # identify prediction ranges for CES-D -------------------------------------
