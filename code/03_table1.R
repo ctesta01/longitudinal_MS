@@ -1,9 +1,8 @@
-
 climbqol_prepped_for_table1 <- climbqol %>%
   mutate(
     dob = as.Date(dob),
     # make a Date for first symptom
-    firstsymp_date = make_date(firstsymp_year, firstsymp_month, 15),
+    firstsymp_date = make_date(firstsymp_year, ifelse(is.na(firstsymp_month), 6, firstsymp_month), 15),
     age = time_length(interval(dob, question_date), "years"),
     birth_year = year(dob),
     time_since_first_symptom = time_length(interval(firstsymp_date, question_date), "years")
@@ -14,7 +13,7 @@ climbqol_summary_for_table1 <- climbqol_prepped_for_table1 %>%
   group_by(id, sex, race_desc, ethnicity_desc, birth_year, discate_desc) %>%
   summarize(
     age = min(age, na.rm = TRUE),
-    time_since_first_symptom = mean(time_since_first_symptom, na.rm = TRUE),
+    time_since_first_symptom = min(time_since_first_symptom, na.rm = TRUE),
     n_measurements = n(),
     followup_years = time_length(interval(min(question_date), max(question_date)), "years"),
     discate_desc = discate_desc[1],
@@ -22,12 +21,29 @@ climbqol_summary_for_table1 <- climbqol_prepped_for_table1 %>%
   )
 
 tbl1 <- climbqol_summary_for_table1 %>%
+  mutate(
+    race_desc = case_when(
+      race_desc == 'White' ~ 'White',
+      race_desc != 'Unknown or not reported' ~ 'People of Color',
+      TRUE ~ 'Unknown'
+    ),
+    ethnicity_desc = case_when(
+      ethnicity_desc == 'Not hispanic or latino' ~ 'Non-Hispanic',
+      ethnicity_desc == 'Hispanic or latino' ~ 'Hispanic',
+      TRUE ~ 'Unknown or not reported'
+    )
+  ) %>%
+  mutate(
+    race_ethnicity = case_when(
+      race_desc == 'White' & ethnicity_desc == 'Non-Hispanic' ~ 'Non-Hispanic White',
+      race_desc == 'People of Color' | ethnicity_desc == 'Hispanic' ~ 'People of Color',
+      race_desc == 'Unknown or not reported' & ethnicity_desc == 'Unknown or not reported' ~ 'Unknown or Not Reported'
+    )) %>%
   select(
     age,
     birth_year,
     sex,
-    race_desc,
-    ethnicity_desc,
+    race_ethnicity,
     time_since_first_symptom,
     n_measurements,
     followup_years,
@@ -43,14 +59,13 @@ tbl1 <- climbqol_summary_for_table1 %>%
       age ~ "Age at first visit (years)",
       birth_year ~ "Year of birth",
       sex ~ "Sex",
-      race_desc ~ "Racialized Group",
-      ethnicity_desc ~ "Ethnicity Group",
+      race_ethnicity ~ "Racial/Ethnic Group",
       time_since_first_symptom ~ "Time since first symptom (years)",
       n_measurements ~ "Number of measurements",
       followup_years ~ "Length of follow-up (years)",
       discate_desc ~ "Disease Status at First Visit"
     ),
-    missing = "no"
+    missing = "ifany"
   ) %>%
   modify_header(label ~ "**Characteristic**") %>%
   modify_spanning_header(all_stat_cols() ~ "**Overall**") %>%
