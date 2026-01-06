@@ -1,6 +1,18 @@
 
 # formatted figures ----------------------------------------------------------
 
+mfis_overall <- readRDS("intermediate_outputs/sl_fits/mfis_overall_sl.rds")
+mfis_male <- readRDS("intermediate_outputs/sl_fits/mfis_male_sl.rds")
+mfis_female <- readRDS("intermediate_outputs/sl_fits/mfis_female_sl.rds")
+mfis_prim_sec <- readRDS("intermediate_outputs/sl_fits/mfis_prim_sec_sl.rds")
+mfis_rrms <- readRDS("intermediate_outputs/sl_fits/mfis_rrms_sl.rds")
+
+cesd_overall <- readRDS("intermediate_outputs/sl_fits/cesd_overall_sl.rds")
+cesd_male <- readRDS("intermediate_outputs/sl_fits/cesd_male_sl.rds")
+cesd_female <- readRDS("intermediate_outputs/sl_fits/cesd_female_sl.rds")
+cesd_prim_sec <- readRDS("intermediate_outputs/sl_fits/cesd_prim_sec_sl.rds")
+cesd_rrms <- readRDS("intermediate_outputs/sl_fits/cesd_rrms_sl.rds")
+
 mfis_fig <-
   { mfis_overall$plot + theme(legend.position = 'bottom') + labs(fill = 'Mean MFIS Predicted') +
       mfis_male$plot + theme(legend.position = 'bottom') + labs(fill = 'Mean MFIS Predicted') +

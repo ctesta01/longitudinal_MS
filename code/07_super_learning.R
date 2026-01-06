@@ -1,4 +1,12 @@
+# read in imputed data ----------------------------------------------------
 
+completed_datasets <- readRDS(
+  here("intermediate_outputs/mi_mfis_cesd_completed_list_2lpmm.Rds"))
+
+
+completed_datasets <- lapply(completed_datasets, function(df) {
+  df |> dplyr::filter(!id %in% ids_for_removal)
+})
 
 
 # setup for SL ------------------------------------------------------------
@@ -25,6 +33,13 @@ climbqol_imputed <- mutate(
   discate_desc = forcats::fct_na_value_to_level(discate_desc, level = 'Unknown/Missing')
 )
 
+# ensure discate_recoded, edss appear in climbqol_imputed
+climbqol_imputed$discate_recoded <- climbqol$discate_recoded
+climbqol_imputed$discate_recoded <- dplyr::if_else(is.na(climbqol_imputed$discate_recoded),
+                                           climbqol_imputed$discate_desc,
+                                           climbqol_imputed$discate_recoded)
+climbqol_imputed$edss <- climbqol$edss
+climbqol_imputed$edss_at_baseline <- climbqol$edss_at_baseline
 
 
 # common methods for super learning and results ---------------------------
@@ -34,7 +49,6 @@ climbqol_imputed <- mutate(
 sl_learners <- list(
   lm1   = lnr_lm,
   lm2   = lnr_lm,
-  lm3   = lnr_lm,
   rf    = lnr_rf,
   xgb   = lnr_xgboost,
   earth = lnr_earth,
@@ -57,11 +71,6 @@ make_sl_formulas <- function(outcome_total) {
     .default = f("age + time_since_firstsymp"),
     lm1      = f("age * time_since_firstsymp"),
     lm2      = f("age_bins * time_since_firstsymp_bins"),
-    lm3      = f(paste0(
-      "cut(age, breaks = c(15, 30, 40, 50, 60, 70, 85), ",
-      "right = FALSE, include.lowest = TRUE) * ",
-      "cut(time_since_firstsymp, breaks = c(0, 10, 20, 30, 40, 55), ",
-      "right = FALSE, include.lowest = TRUE)")),
     gam1     = f("s(age) + s(time_since_firstsymp)"),
     gam2     = f("s(age, time_since_firstsymp)"),
     lmer1    = f("age * time_since_firstsymp + (1 | id)"),
@@ -105,12 +114,12 @@ plot_surface_df <- function(surface_df, z_col, title = NULL, ylabel = "Years Sin
 
 # fit and plot SL surface -------------------------------------------------
 
-fit_surface_group <- function(data,
-                              outcome_total,   # e.g. "mfis_total" or "ces_d_total"
-                              # outcome_mis,     # e.g. "mfis_total_mis" or "ces_d_total_mis"
-                              grid_base,       # from make_age_time_grid(...)
-                              bad_indices,     # from outside_of_bulk_of_support_hdr(...)
-                              group_label = "Overall") {
+fit_surface_group <- function(
+    data,
+    outcome_total,   # e.g. "mfis_total" or "ces_d_total"
+    grid_base,       # from make_age_time_grid(...)
+    bad_indices,     # from outside_of_bulk_of_support_hdr(...)
+    group_label = "Overall") {
 
   formulas <- make_sl_formulas(outcome_total)
 
@@ -162,15 +171,18 @@ fit_surface_group <- function(data,
 # setup for MFIS analysis -------------------------------------------------
 
 # dataset for MFIS SL
-climbqol_for_mfis_sl <- climbqol_imputed |>
-  filter(mfis_missing_count <= 5) |>
+climbqol_missing_lt5 <- climbqol_imputed |>
+  filter(mfis_missing_count <= 5)
+
+climbqol_for_mfis_sl <- climbqol_missing_lt5 |>
   select(
     id,
     starts_with("age"),
     starts_with("time_since_firstsymp"),
     mfis_total,
     sex,
-    discate_desc
+    discate_desc,
+    discate_recoded
   )
 
 # common grid & support indicator
@@ -216,14 +228,35 @@ mfis_female$fit$learner_weights
 mfis_female$plot
 saveRDS(mfis_female, here("intermediate_outputs/sl_fits/mfis_female_sl.rds"))
 
+# high edss
+mfis_high_edss <- fit_surface_group(
+  data         = filter(climbqol_for_mfis_sl, climbqol_missing_lt5$edss_at_baseline >= 5),
+  outcome_total = "mfis_total",
+  grid_base     = grid_base,
+  bad_indices   = bad_indices,
+  group_label   = "MFIS - High EDSS at Baseline (>=5)"
+)
+mfis_high_edss$fit$learner_weights
+mfis_high_edss$plot
+saveRDS(mfis_high_edss, here("intermediate_outputs/sl_fits/mfis_high_edss_sl.rds"))
+
+# low edss
+mfis_low_edss <- fit_surface_group(
+  data         = filter(climbqol_for_mfis_sl, climbqol_missing_lt5$edss_at_baseline <= 3.5),
+  outcome_total = "mfis_total",
+  grid_base     = grid_base,
+  bad_indices   = bad_indices,
+  group_label   = "MFIS - Low EDSS (<=3.5)"
+)
+mfis_low_edss$fit$learner_weights
+mfis_low_edss$plot
+saveRDS(mfis_low_edss, here("intermediate_outputs/sl_fits/mfis_low_edss_sl.rds"))
 
 # primary & secondary progressive
 mfis_prim_sec <- fit_surface_group(
   data = filter(
     climbqol_for_mfis_sl,
-    discate_desc %in% c("Primary Progressive MS",
-                        "Secondary Progressive MS",
-                        "Progressive Relapsing MS")
+    discate_recoded %in% c("Progressive MS")
   ),
   outcome_total = "mfis_total",
   grid_base     = grid_base,
@@ -238,13 +271,7 @@ saveRDS(mfis_prim_sec, here("intermediate_outputs/sl_fits/mfis_prim_sec_sl.rds")
 mfis_rrms <- fit_surface_group(
   data = filter(
     climbqol_for_mfis_sl,
-    discate_desc %in% c(
-      "Relapsing-Remitting MS",
-      "RIS - Clinically silent MS",
-      "Demyelinating Disease",
-      "Clinically Isolated Syndrome",
-      "Suspected MS"
-    )
+    discate_recoded == "Relapsing-Remitting MS"
   ),
   outcome_total = "mfis_total",
   grid_base     = grid_base,
@@ -289,16 +316,19 @@ mfis_rrms$plot + scale_fill_viridis_c(option = 'magma', limits = MFIS_limits_flo
 
 # setup for CES-D analysis ------------------------------------------------
 
+climbqol_missing_lt5 <- climbqol_imputed |> filter(cesd_missing_count <= 5)
+
 # dataset for CESD SL
-climbqol_for_cesd_sl <- climbqol_imputed |>
-  filter(cesd_missing_count <= 5) |>
+climbqol_for_cesd_sl <-
+  climbqol_missing_lt5 |>
   select(
     id,
     starts_with("age"),
     starts_with("time_since_firstsymp"),
     ces_d_total,
     sex,
-    discate_desc
+    discate_desc,
+    discate_recoded
   )
 
 
@@ -332,6 +362,32 @@ cesd_male$fit$learner_weights
 cesd_male$plot + scale_fill_viridis_c(option = 'a')
 saveRDS(cesd_male, here("intermediate_outputs/sl_fits/cesd_male_sl.rds"))
 
+# high edss
+cesd_high_edss <- fit_surface_group(
+  data         = filter(climbqol_for_cesd_sl, climbqol_missing_lt5$edss_at_baseline >= 5),
+  outcome_total = "ces_d_total",
+  grid_base     = grid_base,
+  bad_indices   = bad_indices,
+  group_label   = "CES-D - High EDSS at Baseline (>=5)"
+)
+cesd_high_edss$fit$learner_weights
+cesd_high_edss$plot
+saveRDS(cesd_high_edss, here("intermediate_outputs/sl_fits/cesd_high_edss_sl.rds"))
+
+# low edss
+cesd_low_edss <- fit_surface_group(
+  data         = filter(climbqol_for_cesd_sl, climbqol_missing_lt5$edss_at_baseline <= 3.5),
+  outcome_total = "ces_d_total",
+  grid_base     = grid_base,
+  bad_indices   = bad_indices,
+  group_label   = "CES-D - Low EDSS (<=3.5)"
+)
+cesd_low_edss$fit$learner_weights
+cesd_low_edss$plot
+saveRDS(cesd_low_edss, here("intermediate_outputs/sl_fits/cesd_low_edss_sl.rds"))
+
+
+
 # female
 cesd_female <- fit_surface_group(
   data         = filter(climbqol_for_cesd_sl, sex == "F"),
@@ -349,9 +405,7 @@ saveRDS(cesd_female, here("intermediate_outputs/sl_fits/cesd_female_sl.rds"))
 cesd_prim_sec <- fit_surface_group(
   data = filter(
     climbqol_for_cesd_sl,
-    discate_desc %in% c("Primary Progressive MS",
-                        "Secondary Progressive MS",
-                        "Progressive Relapsing MS")
+    discate_recoded == "Progressive MS"
   ),
   outcome_total = "ces_d_total",
   grid_base     = grid_base,
@@ -367,13 +421,7 @@ saveRDS(cesd_prim_sec, here("intermediate_outputs/sl_fits/cesd_prim_sec_sl.rds")
 cesd_rrms <- fit_surface_group(
   data = filter(
     climbqol_for_cesd_sl,
-    discate_desc %in% c(
-      "Relapsing-Remitting MS",
-      "RIS - Clinically silent MS",
-      "Demyelinating Disease",
-      "Clinically Isolated Syndrome",
-      "Suspected MS"
-    )
+    discate_recoded == "Relapsing-Remitting MS"
   ),
   outcome_total = "ces_d_total",
   grid_base     = grid_base,

@@ -1,38 +1,38 @@
 # Check on the nature of repeated IDs ------------------------------------------
 
-# Hypothesis:
-# Repeated ID + DATE should represent multiple different medications, just a
-# feature of the data collection.
-
-repetition_counts <- climbqol |>
-  group_by(ID, QUESTION_DATE) |>
-  count()
-
-# we can visually confirm that they have distinct medications
-climbqol |>
-  select(ID, QUESTION_DATE, medication_desc) |>
-  left_join(repetition_counts, by = c('ID', 'QUESTION_DATE')) |>
-  filter(n >= 2) |>
-  View()
-
-# to formally verify, count the n of medications for each obs
-n_unique_meds_associated_with_repeated_obs <-
-  climbqol |>
-  select(ID, QUESTION_DATE, medication_desc) |>
-  left_join(repetition_counts, by = c('ID', 'QUESTION_DATE')) |>
-  filter(n >= 2) |>
-  group_by(ID, QUESTION_DATE) |>
-  summarize(n_unique_medications = length(unique(medication_desc)))
-
-
-# these are the observations that defy our understanding so far:
-problematic_observations <- n_unique_meds_associated_with_repeated_obs |>
-  filter(n_unique_medications == 1) |>
-  View()
-# it looks like patient 14138150 had repeated observations on
-# 2005-09-20, 2006-10-04, 2007-11-28, 2008-11-19 --
-# each date has two rows associated with them, but they ultimately were only on
-# COPAXONE at that time.  Later, they appeared to start a 2nd medication.
+# this was done before the medications processing code in 02_....R was done
+#
+#   # Hypothesis:
+#   # Repeated ID + DATE should represent multiple different medications, just a
+#   # feature of the data collection.
+#
+#   repetition_counts <- climbqol |>
+#     group_by(id, question_date) |>
+#     count()
+#
+#   # we can visually confirm that they have distinct medications
+#   climbqol |>
+#     select(id, question_date, medication_desc) |>
+#     left_join(repetition_counts, by = c('id', 'question_date')) |>
+#     filter(n >= 2)
+#
+#   # to formally verify, count the n of medications for each obs
+#   n_unique_meds_associated_with_repeated_obs <-
+#     climbqol |>
+#     select(id, question_date, medication_desc) |>
+#     left_join(repetition_counts, by = c('id', 'question_date')) |>
+#     filter(n >= 2) |>
+#     group_by(id, question_date) |>
+#     summarize(n_unique_medications = length(unique(medication_desc)))
+#
+#
+#   # these are the observations that defy our understanding so far:
+#   problematic_observations <- n_unique_meds_associated_with_repeated_obs |>
+#     filter(n_unique_medications == 1)
+#   # it looks like patient 14138150 had repeated observations on
+#   # 2005-09-20, 2006-10-04, 2007-11-28, 2008-11-19 --
+#   # each date has two rows associated with them, but they ultimately were only on
+#   # COPAXONE at that time.  Later, they appeared to start a 2nd medication.
 
 
 
@@ -73,7 +73,7 @@ gt_cesd_missing_summary <- cesd_missing_summary |> gt::gt() |>
     use_seps = TRUE
   )
 
-gt_cesd_missing_summary |> gtsave("outputs/cesd_missingness_summary.docx")
+# gt_cesd_missing_summary |> gtsave("outputs/cesd_missingness_summary.docx")
 
 # MFIS Version:
 
@@ -111,19 +111,18 @@ gt_mfis_missing_summary <- mfis_missing_summary |> gt::gt() |>
     use_seps = TRUE
   )
 
-gt_mfis_missing_summary |> gtsave("outputs/mfis_missingness_summary.docx")
-
-
+# gt_mfis_missing_summary |> gtsave("outputs/mfis_missingness_summary.docx")
 
 
 # what happened to the 7 RIS, suspected, demyelinating patients --------
 
-IDs_of_those_who_were_RIS_suspected_demyelinating <- climbqol |> filter(
-  discate_desc %in% c('Demyelinating Disease', 'RIS - Clinically silent MS', 'Suspected MS')) |>
-  pull(id) |>
-  unique()
-
-climbqol |> filter(id %in% IDs_of_those_who_were_RIS_suspected_demyelinating) |>
-  select(id, question_date, discate_desc) |>
-  arrange(id, question_date) |>
-  View()
+# this was for a one time investigation into exceptional cases
+#
+# IDs_of_those_who_were_RIS_suspected_demyelinating <- climbqol |> filter(
+#   discate_desc %in% c('Demyelinating Disease', 'RIS - Clinically silent MS', 'Suspected MS')) |>
+#   pull(id) |>
+#   unique()
+#
+# climbqol |> filter(id %in% IDs_of_those_who_were_RIS_suspected_demyelinating) |>
+#   select(id, question_date, discate_desc) |>
+#   arrange(id, question_date)

@@ -91,33 +91,63 @@ dfs <- lapply(relevant_files, \(x) readRDS(here("intermediate_outputs/sl_fits/im
     sd = sd(mfis_total_pred, na.rm = TRUE)
   ) |> ungroup()
 
-  ggplot(df_agg, aes(x = age, y = time_since_firstsymp, fill = sd)) +
+  plt_sd_overall <- ggplot(df_agg, aes(x = age, y = time_since_firstsymp, fill = sd)) +
     geom_tile() +
     scale_fill_viridis_c(option = 'cividis') +
     ggtitle("MFIS - Standard Deviation in Overall Surface Across Imputations and Bootstrap Iterations")
 
-ggsave("outputs/mfis_imp_boot_sd.png", width=7, height=5)
+# ggsave("outputs/mfis_imp_boot_sd.png", width=7, height=5)
 
 
 relevant_files <- grep(list.files(here(
   "intermediate_outputs/sl_fits/imputations/"
-)), pattern = "-mfis_overall_sl.rds", value = TRUE)
+)), pattern = "-mfis_male_sl.rds", value = TRUE)
 
-function(relevant_files, title) {
-dfs <- lapply(relevant_files, \(x) readRDS(here("intermediate_outputs/sl_fits/imputations", x)))
+plt_mfis_uncertainty <- function(relevant_files, title_group) {
+  dfs <- lapply(relevant_files, \(x) readRDS(here("intermediate_outputs/sl_fits/imputations", x)))
 
-df <- dplyr::bind_rows(dfs)
+  df <- dplyr::bind_rows(dfs)
 
-df_agg <- df |> group_by(age, time_since_firstsymp) |> summarize(
-  mfis_avg = mean(mfis_total_pred, na.rm = TRUE),
-  sd = sd(mfis_total_pred, na.rm = TRUE)
-) |> ungroup()
+  df_agg <- df |> group_by(age, time_since_firstsymp) |> summarize(
+    mfis_avg = mean(mfis_total_pred, na.rm = TRUE),
+    sd = sd(mfis_total_pred, na.rm = TRUE)
+  ) |> ungroup()
 
-ggplot(df_agg, aes(x = age, y = time_since_firstsymp, fill = sd)) +
-  geom_tile() +
-  scale_fill_viridis_c(option = 'cividis') +
-  ggtitle(stringr::str_c("MFIS - ", title_group), "Standard Deviation Across Imputations and Bootstrap Iterations")
+  ggplot(df_agg, aes(x = age, y = time_since_firstsymp, fill = sd)) +
+    geom_tile() +
+    scale_fill_viridis_c(option = 'cividis') +
+    ggtitle(stringr::str_c("MFIS - ", title_group), "Standard Deviation Across Imputations and Bootstrap Iterations")
 }
+plt_sd_male <- plt_mfis_uncertainty(relevant_files, "Male")
 
-ggsave("outputs/mfis_imp_boot_sd.png", width=7, height=5)
+
+# female
+relevant_files <- grep(list.files(here(
+  "intermediate_outputs/sl_fits/imputations/"
+)), pattern = "-mfis_female_sl.rds", value = TRUE)
+
+plt_sd_female <- plt_mfis_uncertainty(relevant_files, "Female")
+
+# progressive
+relevant_files <- grep(list.files(here(
+  "intermediate_outputs/sl_fits/imputations/"
+)), pattern = "-mfis_prim_sec_sl.rds", value = TRUE)
+
+plt_sd_prim_sec <- plt_mfis_uncertainty(relevant_files, "Progressive")
+
+# rrms
+relevant_files <- grep(list.files(here(
+  "intermediate_outputs/sl_fits/imputations/"
+)), pattern = "-mfis_rrms_sl.rds", value = TRUE)
+
+plt_sd_rrms <- plt_mfis_uncertainty(relevant_files, "Relapsing/Remitting")
+
+
+plt_sd_overall + plt_sd_male + plt_sd_female +
+  plt_sd_prim_sec + plt_sd_rrms +
+  plot_layout(design = "AABC
+  AADE")
+
+
+ggsave("outputs/mfis_imp_boot_sd.png", width=12, height=5, scale=1.4)
 

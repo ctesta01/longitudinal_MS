@@ -1,4 +1,10 @@
 
+# clean up the time of first symptom data
+#
+# impute 6 for missing month, 15 for missing day -- year field entirely complete (non-missing)
+# calculate age at first symptom from first symptom date
+#
+
 climbqol <- mutate(climbqol,
                    firstsymp_date = paste0(
                      firstsymp_year, "-",
@@ -20,8 +26,6 @@ climbqol <- mutate(climbqol,
 
 climbqol <- mutate(climbqol,
                    age_firstsymp = as.numeric(firstsymp_date - dob_ymd) / 365.25)
-
-
 
 
 # age bins

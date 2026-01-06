@@ -262,16 +262,66 @@ msqol_cor_mat <- cor(climbqol[,grep("^msqol_", names(climbqol), value = TRUE)], 
 ggcorrplot(msqol_cor_mat)
 
 
+# remove participants not followed  ---------------------------------------
 
-###########################################################################
-# CLIMB BIO ---------------------------------------------------------------
-###########################################################################
+# these participants didn't have further follow-up after checking on them
+# but reported Suspected MS, or Demyelinating Disease --- Removed from study
+ids_for_removal <- c(17554684, 19606508, 20185120)
+climbqol <- dplyr::filter(climbqol, ! id %in% ids_for_removal)
 
-climbbio <- janitor::clean_names(climbbio)
+
+# recode disease description according to first visit ---------------------
+##
+## this has some exceptions for people who were first classified as Suspected MS,
+## Radiologically Isolated Syndrome, Demyelinating Disease, that are hard-coded below.
+
+climbqol_first_visit_discate <-
+  climbqol |> dplyr::select(id, question_date, discate_desc) |>
+  dplyr::group_by(id) |>
+  dplyr::filter(! is.na(discate_desc) &
+                discate_desc != 'Suspected MS' &
+                discate_desc != 'Demyelinating Disease' &
+                discate_desc != 'RIS - Clinically silent MS' &
+                discate_desc != 'Clinically Isolated Syndrome') |>
+  dplyr::filter(question_date == min(question_date, na.rm=TRUE)) |>
+  dplyr::slice_head(n = 1) |>
+  dplyr::ungroup() |>
+  dplyr::rename(discate_recoded = discate_desc) |>
+  dplyr::select(-question_date)
+
+climbqol <- dplyr::left_join(climbqol,
+                             climbqol_first_visit_discate,
+                             by = c('id' = 'id'), relationship = 'many-to-one')
+
+rm(climbqol_first_visit_discate)
+
+# recode 10738714 to Progressive MS
+climbqol <- dplyr::mutate(climbqol,
+  discate_recoded = ifelse(id == 10738714, 'Progressive MS', discate_recoded))
+
+# combine Primary Progressive and Secondary Progressive and Progressive Relapsing
+climbqol <- dplyr::mutate(
+  climbqol,
+  discate_recoded = ifelse(
+    discate_recoded %in% c(
+      'Primary Progressive MS',
+      'Secondary Progressive MS',
+      'Progressive Relapsing MS'
+    ),
+    'Progressive MS',
+    discate_recoded
+  )
+)
 
 
-###########################################################################
-# SYSTEMS -----------------------------------------------------------------
-###########################################################################
 
-systems <- janitor::clean_names(systems)
+# add edss at baseline ---------------------------------------------------
+
+climbqol_baseline <- climbqol |> group_by(id) |>
+  filter(question_date == min(question_date, na.rm=TRUE)) |>
+  slice_head(n=1) |>
+  select(id, edss) |>
+  rename(edss_at_baseline = edss)
+
+climbqol <- left_join(climbqol, climbqol_baseline)
+

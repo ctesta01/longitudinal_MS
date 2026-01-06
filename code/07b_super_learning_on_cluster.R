@@ -4,6 +4,10 @@ imputation_i <- sample.int(n = 40, size = 1)
 
 climbqol_orig <- climbqol # copy the data in case we need original later
 climbqol_imputed <- readRDS(here("intermediate_outputs/mi_mfis_cesd_completed_list_2lpmm.Rds"))
+climbqol_imputed <- lapply(climbqol_imputed, function(df) {
+  df |> dplyr::filter(!id %in% ids_for_removal)
+})
+
 climbqol_imputed <- climbqol_imputed[[imputation_i]]
 
 dir.create(here('intermediate_outputs/sl_fits/imputations'))
@@ -26,10 +30,18 @@ climbqol_imputed$mfis_missing_count <- climbqol_orig$mfis_missing_count
 # make sure we have disease category
 # TODO: this should have been in the imputation model
 climbqol_imputed$discate_desc <- climbqol_orig$discate_desc
+climbqol_imputed$discate_recoded <- climbqol_orig$discate_recoded
 climbqol_imputed <- mutate(
   climbqol_imputed,
-  discate_desc = forcats::fct_na_value_to_level(discate_desc, level = 'Unknown/Missing')
+  discate_desc = forcats::fct_na_value_to_level(discate_desc, level = 'Unknown/Missing'),
+  discate_recoded = forcats::fct_na_value_to_level(discate_recoded, level = 'Unknown/Missing')
 )
+
+climbqol_imputed <- climbqol_imputed[sample.int(
+  n = nrow(climbqol_imputed),
+  size = nrow(climbqol_imputed),
+  replace = TRUE
+), ]
 
 
 
@@ -40,7 +52,6 @@ climbqol_imputed <- mutate(
 sl_learners <- list(
   lm1   = lnr_lm,
   lm2   = lnr_lm,
-  lm3   = lnr_lm,
   rf    = lnr_rf,
   xgb   = lnr_xgboost,
   earth = lnr_earth,
@@ -63,11 +74,6 @@ make_sl_formulas <- function(outcome_total) {
     .default = f("age + time_since_firstsymp"),
     lm1      = f("age * time_since_firstsymp"),
     lm2      = f("age_bins * time_since_firstsymp_bins"),
-    lm3      = f(paste0(
-      "cut(age, breaks = c(15, 30, 40, 50, 60, 70, 85), ",
-      "right = FALSE, include.lowest = TRUE) * ",
-      "cut(time_since_firstsymp, breaks = c(0, 10, 20, 30, 40, 55), ",
-      "right = FALSE, include.lowest = TRUE)")),
     gam1     = f("s(age) + s(time_since_firstsymp)"),
     gam2     = f("s(age, time_since_firstsymp)"),
     lmer1    = f("age * time_since_firstsymp + (1 | id)"),
@@ -175,8 +181,9 @@ climbqol_for_mfis_sl <- climbqol_imputed |>
     starts_with("time_since_firstsymp"),
     mfis_total,
     sex,
-    discate_desc
-  )
+    discate_desc,
+    discate_recoded
+  ) |> filter(mfis_missing_count <= 5)
 
 # common grid & support indicator
 grid_base <- make_age_time_grid(climbqol)  # using original ranges
@@ -193,7 +200,7 @@ mfis_overall <- fit_surface_group(
   group_label   = "MFIS - Overall"
 )
 
-saveRDS(mfis_overall, here("intermediate_outputs/sl_fits/imputations", str_c(task_i, "-mfis_overall_sl.rds")))
+saveRDS(mfis_overall$plot$data, here("intermediate_outputs/sl_fits/imputations", str_c(task_i, "-mfis_overall_sl.rds")))
 
 # male
 mfis_male <- fit_surface_group(
@@ -203,7 +210,7 @@ mfis_male <- fit_surface_group(
   bad_indices   = bad_indices,
   group_label   = "MFIS - Male"
 )
-saveRDS(mfis_male, here("intermediate_outputs/sl_fits/imputations", str_c(task_i, "-mfis_male_sl.rds")))
+saveRDS(mfis_male$plot$data, here("intermediate_outputs/sl_fits/imputations", str_c(task_i, "-mfis_male_sl.rds")))
 
 # female
 mfis_female <- fit_surface_group(
@@ -213,42 +220,34 @@ mfis_female <- fit_surface_group(
   bad_indices   = bad_indices,
   group_label   = "MFIS - Female"
 )
-saveRDS(mfis_female, here("intermediate_outputs/sl_fits/imputations", str_c(task_i, "-mfis_female_sl.rds")))
+saveRDS(mfis_female$plot$data, here("intermediate_outputs/sl_fits/imputations", str_c(task_i, "-mfis_female_sl.rds")))
 
 
 # primary & secondary progressive
 mfis_prim_sec <- fit_surface_group(
   data = filter(
     climbqol_for_mfis_sl,
-    discate_desc %in% c("Primary Progressive MS",
-                        "Secondary Progressive MS",
-                        "Progressive Relapsing MS")
+    discate_recoded == "Progressive MS"
   ),
   outcome_total = "mfis_total",
   grid_base     = grid_base,
   bad_indices   = bad_indices,
   group_label   = "MFIS - Primary & Secondary Progressive MS"
 )
-saveRDS(mfis_prim_sec, here("intermediate_outputs/sl_fits/imputations", str_c(task_i, "-mfis_prim_sec_sl.rds")))
+saveRDS(mfis_prim_sec$plot$data, here("intermediate_outputs/sl_fits/imputations", str_c(task_i, "-mfis_prim_sec_sl.rds")))
 
 # relapsing-remitting
 mfis_rrms <- fit_surface_group(
   data = filter(
     climbqol_for_mfis_sl,
-    discate_desc %in% c(
-      "Relapsing-Remitting MS",
-      "RIS - Clinically silent MS",
-      "Demyelinating Disease",
-      "Clinically Isolated Syndrome",
-      "Suspected MS"
-    )
+    discate_recoded == "Relapsing-Remitting MS"
   ),
   outcome_total = "mfis_total",
   grid_base     = grid_base,
   bad_indices   = bad_indices,
   group_label   = "MFIS - Relapsing-Remitting MS"
 )
-saveRDS(mfis_rrms, here("intermediate_outputs/sl_fits/imputations", str_c(task_i, "-mfis_rrms_sl.rds")))
+saveRDS(mfis_rrms$plot$data, here("intermediate_outputs/sl_fits/imputations", str_c(task_i, "-mfis_rrms_sl.rds")))
 
 
 
@@ -262,8 +261,10 @@ climbqol_for_cesd_sl <- climbqol_imputed |>
     starts_with("time_since_firstsymp"),
     ces_d_total,
     sex,
-    discate_desc
-  )
+    discate_desc,
+    discate_recoded
+  ) |>
+  filter(cesd_missing_count <= 5)
 
 
 # CES-D analyses ----------------------------------------------------------
@@ -278,7 +279,7 @@ cesd_overall <- fit_surface_group(
   group_label   = "CES-D - Overall"
 )
 
-saveRDS(cesd_overall, here("intermediate_outputs/sl_fits/imputations", str_c(task_i, "-cesd_overall_sl.rds")))
+saveRDS(cesd_overall$plot$data, here("intermediate_outputs/sl_fits/imputations", str_c(task_i, "-cesd_overall_sl.rds")))
 
 # male
 cesd_male <- fit_surface_group(
@@ -288,7 +289,7 @@ cesd_male <- fit_surface_group(
   bad_indices   = bad_indices,
   group_label   = "CES-D - Male"
 )
-saveRDS(cesd_male, here("intermediate_outputs/sl_fits/cesd_male_sl.rds"))
+saveRDS(cesd_male$plot$data, here("intermediate_outputs/sl_fits/cesd_male_sl.rds"))
 
 # female
 cesd_female <- fit_surface_group(
@@ -298,41 +299,33 @@ cesd_female <- fit_surface_group(
   bad_indices   = bad_indices,
   group_label   = "CES-D - Female"
 )
-saveRDS(cesd_female, here("intermediate_outputs/sl_fits/imputations", str_c(task_i, "cesd_female_sl.rds")))
+saveRDS(cesd_female$plot$data, here("intermediate_outputs/sl_fits/imputations", str_c(task_i, "-cesd_female_sl.rds")))
 
 
 # primary & secondary progressive
 cesd_prim_sec <- fit_surface_group(
   data = filter(
     climbqol_for_cesd_sl,
-    discate_desc %in% c("Primary Progressive MS",
-                        "Secondary Progressive MS",
-                        "Progressive Relapsing MS")
+    discate_recoded == "Progressive MS"
   ),
   outcome_total = "ces_d_total",
   grid_base     = grid_base,
   bad_indices   = bad_indices,
   group_label   = "CES-D - Primary & Secondary Progressive MS"
 )
-saveRDS(cesd_prim_sec, here("intermediate_outputs/sl_fits/imputations", str_c(task_i, "-cesd_prim_sec_sl.rds")))
+saveRDS(cesd_prim_sec$plot$data, here("intermediate_outputs/sl_fits/imputations", str_c(task_i, "-cesd_prim_sec_sl.rds")))
 
 
 # relapsing-remitting
 cesd_rrms <- fit_surface_group(
   data = filter(
     climbqol_for_cesd_sl,
-    discate_desc %in% c(
-      "Relapsing-Remitting MS",
-      "RIS - Clinically silent MS",
-      "Demyelinating Disease",
-      "Clinically Isolated Syndrome",
-      "Suspected MS"
-    )
+    discate_desc == "Relapsing-Remitting MS"
   ),
   outcome_total = "ces_d_total",
   grid_base     = grid_base,
   bad_indices   = bad_indices,
   group_label   = "CES-D - Relapsing-Remitting MS"
 )
-saveRDS(cesd_rrms, here("intermediate_outputs/sl_fits/imputations", str_c(task_i, "-cesd_rrms_sl.rds")))
+saveRDS(cesd_rrms$plot$data, here("intermediate_outputs/sl_fits/imputations", str_c(task_i, "-cesd_rrms_sl.rds")))
 

@@ -52,7 +52,8 @@ data_for_mice <- climbqol %>%
     starts_with("med_"),
     age,
     age_firstsymp,
-    time_since_firstsymp
+    time_since_firstsymp,
+    discate_desc
   )
 
 if (any(is.na(data_for_mice$id))) {
@@ -121,7 +122,7 @@ pred[,] <- 0
 
 all_vars  <- colnames(data_for_mice)
 item_vars <- c(cesd_items, mfis_items)
-predictor_vars <- c(item_vars, 'sex', 'race_desc', 'ethnicity_desc', 'age', 'time_since_firstsymp')
+predictor_vars <- c(item_vars, 'sex', 'race_desc', 'ethnicity_desc', 'age', 'time_since_firstsymp', 'discate_desc')
 
 for (v in item_vars) {
   pred[v, predictor_vars] <- 1 # allow all variables as predictors
