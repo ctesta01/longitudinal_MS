@@ -1,7 +1,7 @@
 #!/bin/bash
 #SBATCH -N 1
 #SBATCH --ntasks=1
-#SBATCH --array=1-1000
+#SBATCH --array=1-40
 #SBATCH --time=1:00:00
 #SBATCH --mem-per-cpu=20GB
 #SBATCH --job-name=longitudinal
@@ -10,4 +10,4 @@
 
 module load R
 
-srun Rscript 99_run_everything.R ${SLURM_ARRAY_TASK_ID}
+srun Rscript 99_run_everything_cluster_imputations.R ${SLURM_ARRAY_TASK_ID}

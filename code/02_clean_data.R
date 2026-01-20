@@ -277,12 +277,13 @@ climbqol <- dplyr::filter(climbqol, ! id %in% ids_for_removal)
 
 climbqol_first_visit_discate <-
   climbqol |> dplyr::select(id, question_date, discate_desc) |>
+  dplyr::mutate(
+    discate_desc = case_when(
+      discate_desc %in% c('Suspected MS', 'Demyelinating Disease', 'RIS - Clinically silent MS',
+                          'Clinically Isolated Syndrome') ~ 'Progressive MS',
+      TRUE ~ discate_desc)) |>
   dplyr::group_by(id) |>
-  dplyr::filter(! is.na(discate_desc) &
-                discate_desc != 'Suspected MS' &
-                discate_desc != 'Demyelinating Disease' &
-                discate_desc != 'RIS - Clinically silent MS' &
-                discate_desc != 'Clinically Isolated Syndrome') |>
+  dplyr::filter(! is.na(discate_desc)) |>
   dplyr::filter(question_date == min(question_date, na.rm=TRUE)) |>
   dplyr::slice_head(n = 1) |>
   dplyr::ungroup() |>
@@ -313,6 +314,11 @@ climbqol <- dplyr::mutate(
   )
 )
 
+
+
+# remove disease category at baseline == NA people ------------------------
+
+climbqol <- filter(climbqol, ! is.na(discate_recoded))
 
 
 # add edss at baseline ---------------------------------------------------

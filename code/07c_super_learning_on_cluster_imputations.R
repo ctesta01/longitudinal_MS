@@ -1,6 +1,6 @@
 
-set.seed(task_i) # so each task has a different seed
-imputation_i <- sample.int(n = 40, size = 1)
+# set.seed(task_i) # so each task has a different seed
+imputation_i <- task_i
 
 climbqol_orig <- climbqol # copy the data in case we need original later
 climbqol_imputed <- readRDS(here("intermediate_outputs/mi_mfis_cesd_completed_list_2lpmm.Rds"))
@@ -36,13 +36,6 @@ climbqol_imputed <- mutate(
   discate_desc = forcats::fct_na_value_to_level(discate_desc, level = 'Unknown/Missing'),
   discate_recoded = forcats::fct_na_value_to_level(discate_recoded, level = 'Unknown/Missing')
 )
-
-climbqol_imputed <- climbqol_imputed[sample.int(
-  n = nrow(climbqol_imputed),
-  size = nrow(climbqol_imputed),
-  replace = TRUE
-), ]
-
 
 
 # common methods for super learning and results ---------------------------
@@ -182,7 +175,8 @@ climbqol_for_mfis_sl <- climbqol_imputed |>
     mfis_total,
     sex,
     discate_desc,
-    discate_recoded
+    discate_recoded,
+    mfis_missing_count
   ) |> filter(mfis_missing_count <= 5)
 
 # common grid & support indicator
@@ -262,8 +256,8 @@ climbqol_for_cesd_sl <- climbqol_imputed |>
     ces_d_total,
     sex,
     discate_desc,
-    discate_recoded
-  ) |>
+    discate_recoded,
+    cesd_missing_count ) |>
   filter(cesd_missing_count <= 5)
 
 
@@ -289,7 +283,7 @@ cesd_male <- fit_surface_group(
   bad_indices   = bad_indices,
   group_label   = "CES-D - Male"
 )
-saveRDS(cesd_male$plot$data, here("intermediate_outputs/sl_fits/cesd_male_sl.rds"))
+saveRDS(cesd_male$plot$data, here("intermediate_outputs/sl_fits/imputations", str_c(task_i, "-cesd_male_sl.rds")))
 
 # female
 cesd_female <- fit_surface_group(

@@ -58,22 +58,22 @@ cesd_missing_summary <- data.frame(
 cesd_missing_summary$percent <- 100 * cesd_missing_summary$N / sum(cesd_missing_summary$N)
 
 gt_cesd_missing_summary <- cesd_missing_summary |> gt::gt() |>
-  cols_label(
+  gt::cols_label(
     missing_items = "N of Missing CES-D Items (out of 20)",
     N = "N of Observations",
     percent = "Percent"
   ) |>
-  fmt_number(
+  gt::fmt_number(
     columns = percent,
     decimals = 1
   ) |>
-  fmt_number(
+  gt::fmt_number(
     columns = N,
     decimals = 0,
     use_seps = TRUE
   )
 
-# gt_cesd_missing_summary |> gtsave("outputs/cesd_missingness_summary.docx")
+gt_cesd_missing_summary |> gtsave("outputs/cesd_missingness_summary.docx")
 
 # MFIS Version:
 
@@ -111,7 +111,7 @@ gt_mfis_missing_summary <- mfis_missing_summary |> gt::gt() |>
     use_seps = TRUE
   )
 
-# gt_mfis_missing_summary |> gtsave("outputs/mfis_missingness_summary.docx")
+gt_mfis_missing_summary |> gtsave("outputs/mfis_missingness_summary.docx")
 
 
 # what happened to the 7 RIS, suspected, demyelinating patients --------
@@ -126,3 +126,15 @@ gt_mfis_missing_summary <- mfis_missing_summary |> gt::gt() |>
 # climbqol |> filter(id %in% IDs_of_those_who_were_RIS_suspected_demyelinating) |>
 #   select(id, question_date, discate_desc) |>
 #   arrange(id, question_date)
+
+
+# how many people really had no disease category at baseline --------------
+
+climbqol |>
+  group_by(id) |>
+  arrange(question_date) |>
+  slice_head(n = 1) |>
+  ungroup() |>
+  filter(is.na(discate_desc)) |>
+  select(id, discate_desc) |>
+  View()
