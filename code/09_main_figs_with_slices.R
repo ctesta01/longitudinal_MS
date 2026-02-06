@@ -138,7 +138,8 @@ plot_ci_4panel <- function(slices,
     xlab = "Years Since First Symptom",
     ylab = paste0("Predicted ", outcome_label),
     ylim = ylim
-  )
+  ) +
+  labs(tag = 'B')
 
   p2 <- plot_ci_panel(
     slices$ci_age60,
@@ -148,7 +149,8 @@ plot_ci_4panel <- function(slices,
     xlab = "Years Since First Symptom",
     ylab = paste0("Predicted ", outcome_label),
     ylim = ylim
-  )
+  ) +
+  labs(tag = 'C')
 
   p3 <- plot_ci_panel(
     slices$ci_ysfs2,
@@ -158,7 +160,8 @@ plot_ci_4panel <- function(slices,
     xlab = "Age (Years)",
     ylab = paste0("Predicted ", outcome_label),
     ylim = ylim
-  )
+  ) +
+  labs(tag = 'D')
 
   p4 <- plot_ci_panel(
     slices$ci_ysfs30,
@@ -168,7 +171,8 @@ plot_ci_4panel <- function(slices,
     xlab = "Age (Years)",
     ylab = paste0("Predicted ", outcome_label),
     ylim = ylim
-  )
+  ) +
+  labs(tag = 'E')
 
   (p1 | p2) / (p3 | p4)
 }
@@ -208,22 +212,31 @@ mfis_avg_plots$A@data <- mfis_avg_plots$A@data[
   !outside_of_bulk_of_support_hdr(mfis_avg_plots$A@data, climbqol),
 ]
 
-{ mfis_avg_plots$A +
-    ylab("Years Since First Symptom (YSFS)") +
-    xlab("Age") +
-    labs(fill = "Predicted Average MFIS") +
-    scale_fill_viridis_c(option = "magma", n.breaks = 4) +
-    ggtitle(
-      "Predicted Fatigue Outcomes (MFIS)",
-      "Across Age and Years Since First Symptoms in All Study Participants"
-    )
-} +
+mfis_avg_plt <- mfis_avg_plots$A +
+  ylab("Years Since First Symptom (YSFS)") +
+  xlab("Age") +
+  labs(fill = "Predicted Average MFIS") +
+  scale_fill_viridis_c(option = "magma", n.breaks = 4) +
+  ggtitle(
+    "Predicted Fatigue Outcomes (MFIS)",
+    "Across Age and Years Since First Symptoms in All Study Participants"
+  ) +
+  labs(tag = 'A')
+
+mfis_avg_plt +
   mfis_ci_fig
 
 ggsave(
   "outputs/mfis_overall_with_uncertainty_4panel_crosssections.png",
   width = 12, height = 6, scale = 0.9
 )
+
+legend <- cowplot::get_legend(mfis_avg_plt)
+png(here("outputs/figure3_mfis_legend.png"), width=3, height=.5, units = 'in', res = 300)
+grid.newpage()
+grid.draw(legend)
+dev.off()
+
 
 # =========================
 # CES-D: line from imputations, ribbon from imputed_and_bootstrapped
@@ -260,19 +273,27 @@ cesd_avg_plots$A@data <- cesd_avg_plots$A@data[
   !outside_of_bulk_of_support_hdr(cesd_avg_plots$A@data, climbqol),
 ]
 
-{ cesd_avg_plots$A +
-    ylab("Years Since First Symptom (YSFS)") +
-    xlab("Age") +
-    labs(fill = "Predicted Average CES-D") +
-    scale_fill_viridis_c(option = "D", n.breaks = 4) +
-    ggtitle(
-      "Predicted Depression Outcomes (CES-D)",
-      "Across Age and Years Since First Symptoms in All Study Participants"
-    )
-} +
+cesd_avg_plt <- cesd_avg_plots$A +
+  ylab("Years Since First Symptom (YSFS)") +
+  xlab("Age") +
+  labs(fill = "Predicted Average CES-D") +
+  scale_fill_viridis_c(option = "D", n.breaks = 4) +
+  ggtitle(
+    "Predicted Depression Outcomes (CES-D)",
+    "Across Age and Years Since First Symptoms in All Study Participants"
+  ) +
+  labs(tag = 'A')
+
+cesd_avg_plt +
   cesd_ci_fig
 
 ggsave(
   "outputs/cesd_overall_with_uncertainty_4panel_crosssections.png",
   width = 12, height = 6, scale = 0.9
 )
+
+legend <- cowplot::get_legend(cesd_avg_plt)
+png(here("outputs/figure1_cesd_legend.png"), width=3.5, height=.5, units = 'in', res = 300)
+grid.newpage()
+grid.draw(legend)
+dev.off()
