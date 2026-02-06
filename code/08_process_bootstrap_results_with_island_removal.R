@@ -14,7 +14,7 @@ GROUP_SPECS <- tibble::tribble(
   "male",      "Male",                   "B",
   "female",    "Female",                 "C",
   "prim_sec",  "Progressive",            "D",
-  "rrms",      "Relapsing/Remitting",    "E"
+  "rrms",      "Relapsing",              "E"
 )
 
 LAYOUT_DESIGN <- "AABC
@@ -62,16 +62,6 @@ read_and_aggregate_surface <- function(files, pred_col) {
 
 # ------------------------------------------------------------------
 # Robust island removal for geom_tile grids
-#
-# Key change vs the earlier attempt:
-# - DO NOT infer numeric dx/dy.
-# - Build a lattice using rank indices of observed age/time values.
-#   This avoids failure when spacing is uneven, missing, or floating.
-#
-# What it does:
-# 1) optionally drops tiles with very low support (n < min_n)
-# 2) finds connected components on the (age_index, time_index) grid
-# 3) keeps the largest connected component
 # ------------------------------------------------------------------
 remove_islands <- function(df_agg, min_n = 1, neighborhood = 8) {
   stopifnot(neighborhood %in% c(4, 8))
@@ -242,7 +232,7 @@ mfis_avg_plots <- make_measure_panels(
   theme(legend.position = 'none')} +
   plot_annotation(
     title = 'Predicted Fatigue Outcomes (MFIS)',
-    subtitle = 'For Male, Female, Progressive, and Relapsing-Remitting Study Participants') &
+    subtitle = 'For Male, Female, Progressive, and Relapsing Study Participants') &
   plot_layout(guides = 'collect') &
   theme(legend.position = 'bottom')
 
@@ -273,7 +263,7 @@ plot_surface_grid_2x2 <- function(measure, # 'mfis' or 'cesd'
                                   plots,
                                   # which panels to include + their titles
                                   keys = c("B", "C", "D", "E"),
-                                  titles = c("Male", "Female", "Progressive", "Relapsing-Remitting"),
+                                  titles = c("Male", "Female", "Progressive", "Relapsing"),
                                   # fill scale
                                   fill_limits,
                                   fill_name,
@@ -308,13 +298,13 @@ mfis_grid <- plot_surface_grid_2x2(
   measure = 'mfis',
   plots = mfis_avg_plots,
   keys = c("B", "C", "D", "E"),
-  titles = c("Male", "Female", "Progressive MS", "Relapsing-Remitting MS"),
-  fill_limits = c(17, 45),
+  titles = c("Male", "Female", "Progressive MS", "Relapsing MS"),
+  fill_limits = c(5, 45),
   fill_name = "Predicted MFIS",
   ref_xlab = "Age",
   ref_ylab = "Years Since First Symptom",
   main_title = "Predicted Fatigue Outcomes (MFIS)",
-  subtitle = "For Male, Female, Progressive, and Relapsing-Remitting Study Participants"
+  subtitle = "For Male, Female, Progressive, and Relapsing Study Participants"
 )
 
 mfis_grid
@@ -366,13 +356,13 @@ cesd_grid <- plot_surface_grid_2x2(
   measure = 'cesd',
   plots = cesd_avg_plots,
   keys = c("B", "C", "D", "E"),
-  titles = c("Male", "Female", "Progressive MS", "Relapsing-Remitting MS"),
+  titles = c("Male", "Female", "Progressive MS", "Relapsing MS"),
   fill_limits = c(5, 20),
   fill_name = "Predicted CES-D",
   ref_xlab = "Age",
   ref_ylab = "Years Since First Symptom",
   main_title = "Predicted Depression Outcomes (CES-D)",
-  subtitle = "For Male, Female, Progressive, and Relapsing-Remitting Study Participants"
+  subtitle = "For Male, Female, Progressive, and Relapsing Study Participants"
 )
 
 cesd_grid
