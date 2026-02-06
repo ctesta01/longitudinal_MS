@@ -6,7 +6,8 @@ climbqol_prepped_for_table1 <- climbqol %>%
     age = time_length(interval(dob, question_date), "years"),
     birth_year = year(dob),
     time_since_first_symptom = time_length(interval(firstsymp_date, question_date), "years"),
-    discate_recoded = discate_recoded
+    discate_recoded = discate_recoded,
+    edss_at_baseline = edss_at_baseline
   )
 
 # summarize to one record per participant
@@ -18,6 +19,7 @@ climbqol_summary_for_table1 <- climbqol_prepped_for_table1 %>%
     n_measurements = n(),
     followup_years = time_length(interval(min(question_date), max(question_date)), "years"),
     discate_recoded = discate_recoded[1],
+    edss_at_baseline = edss_at_baseline[1],
     .groups = "drop"
   )
 
@@ -48,7 +50,8 @@ tbl1 <- climbqol_summary_for_table1 %>%
     time_since_first_symptom,
     n_measurements,
     followup_years,
-    discate_recoded
+    discate_recoded,
+    edss_at_baseline
   ) %>%
   tbl_summary(
     statistic = list(all_continuous() ~ "{mean} ({sd})",
@@ -64,7 +67,8 @@ tbl1 <- climbqol_summary_for_table1 %>%
       time_since_first_symptom ~ "Time since first symptom (years)",
       n_measurements ~ "Number of measurements",
       followup_years ~ "Length of follow-up (years)",
-      discate_recoded ~ "Disease Status at First Visit"
+      discate_recoded ~ "Disease Status at First Visit",
+      edss_at_baseline ~ "EDSS at First Visit"
     ),
     missing = "ifany"
   ) %>%
