@@ -39,6 +39,13 @@ cesd_example_grid_results <- data.frame(
   time_since_firstsymp = c(2, 2, 15, 15),
   ces_d_total = rep(NA, 4)) # id and cesd_total are empty columns so super_learner doesn't throw an error
 
+cesd_overall <- readRDS(here("intermediate_outputs/sl_fits/cesd_overall_sl.rds"))
+cesd_male <- readRDS(here("intermediate_outputs/sl_fits/cesd_male_sl.rds"))
+cesd_female <- readRDS(here("intermediate_outputs/sl_fits/cesd_female_sl.rds"))
+cesd_prim_sec <- readRDS(here("intermediate_outputs/sl_fits/cesd_prim_sec_sl.rds"))
+cesd_rrms <- readRDS(here("intermediate_outputs/sl_fits/cesd_rrms_sl.rds"))
+
+
 cesd_example_grid_results$cesd_overall_predicted <- cesd_overall$fit$predict(cesd_example_grid_results)
 cesd_example_grid_results$cesd_male_predicted <- cesd_male$fit$predict(cesd_example_grid_results)
 cesd_example_grid_results$cesd_female_predicted <- cesd_female$fit$predict(cesd_example_grid_results)
@@ -62,6 +69,14 @@ head(cesd_overall$plot@data)
 
 # worst off CES-D male
 
+# retry with cesd_avg_plot
+worst_off_CESD_male <- which(cesd_avg_plots$B@data$avg == max(cesd_avg_plots$B@data$avg))
+cesd_avg_plots$B@data[worst_off_CESD_male,]
+
+cesd_avg_plots$B
+
+
+
 worst_off_CESD_male <- which(cesd_male$plot@data$ces_d_total_pred == max(cesd_male$plot@data$ces_d_total_pred))
 cesd_male$plot@data[worst_off_CESD_male,]
 #> 1
@@ -84,7 +99,7 @@ cesd_prim_sec$plot@data[worst_off_CESD_RR, ]
 # worst off MFIS
 worst_off_MFIS_overall <- which(mfis_overall$plot@data$mfis_total_pred == max(mfis_overall$plot@data$mfis_total_pred))
 mfis_overall$plot@data[worst_off_MFIS_overall,]
-# age: 67.4, time since first symptom 10.7, MFIS: 31.3
+# age: 65.47157, time since first symptom 6.17274, MFIS: 30.59199
 
 # worst off MFIS - male
 worst_off_mfis_male <- which(mfis_male$plot@data$mfis_total_pred == max(mfis_male$plot@data$mfis_total_pred))
@@ -106,6 +121,57 @@ mfis_prim_sec$plot@data[worst_off_mfis_prim_sec,]
 worst_off_mfis_rrms <- which(mfis_rrms$plot@data$mfis_total_pred == max(mfis_rrms$plot@data$mfis_total_pred))
 mfis_rrms$plot@data[worst_off_mfis_rrms,]
 #> age: 58.6, time since: 1.8, MFIS: 28
+
+
+# revised
+
+## Helpers ---------------------------------------------------------------
+
+# Safely pull the @data slot from an S4 object
+.get_s4_data <- function(x) {
+  x@data
+}
+
+# Return the row(s) corresponding to the maximum of `value_col`
+# (ties are kept; NA are ignored)
+worst_off_rows <- function(obj, value_col = "avg") {
+  df <- .get_s4_data(obj)
+  if (!value_col %in% names(df)) {
+    stop(sprintf("Column '%s' not found in @data. Available: %s",
+                 value_col, paste(names(df), collapse = ", ")))
+  }
+  i <- which(df[[value_col]] == max(df[[value_col]], na.rm = TRUE))
+  df[i, , drop = FALSE]
+}
+
+## CES-D (using cesd_avg_plots$A..E; max over @data$avg) -----------------
+
+worst_off_CESD_overall     <- worst_off_rows(cesd_avg_plots$A, value_col = "avg")
+worst_off_CESD_male        <- worst_off_rows(cesd_avg_plots$B, value_col = "avg")
+worst_off_CESD_female      <- worst_off_rows(cesd_avg_plots$C, value_col = "avg")
+worst_off_CESD_progressive <- worst_off_rows(cesd_avg_plots$D, value_col = "avg")
+worst_off_CESD_relapsing   <- worst_off_rows(cesd_avg_plots$E, value_col = "avg")
+
+# Inspect if you want
+worst_off_CESD_overall
+worst_off_CESD_male
+worst_off_CESD_female
+worst_off_CESD_progressive
+worst_off_CESD_relapsing
+
+## MFIS (using mfis_avg_plots$A..E; max over @data$avg) ------------------
+
+worst_off_MFIS_overall     <- worst_off_rows(mfis_avg_plots$A, value_col = "avg")
+worst_off_MFIS_male        <- worst_off_rows(mfis_avg_plots$B, value_col = "avg")
+worst_off_MFIS_female      <- worst_off_rows(mfis_avg_plots$C, value_col = "avg")
+worst_off_MFIS_progressive <- worst_off_rows(mfis_avg_plots$D, value_col = "avg")
+worst_off_MFIS_relapsing   <- worst_off_rows(mfis_avg_plots$E, value_col = "avg")
+
+worst_off_MFIS_overall
+worst_off_MFIS_male
+worst_off_MFIS_female
+worst_off_MFIS_progressive
+worst_off_MFIS_relapsing
 
 
 # begin new vers ----------------------------------------------------------

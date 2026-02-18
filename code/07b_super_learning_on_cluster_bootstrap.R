@@ -10,7 +10,7 @@ climbqol_imputed <- lapply(climbqol_imputed, function(df) {
 
 climbqol_imputed <- climbqol_imputed[[imputation_i]]
 
-dir.create(here('intermediate_outputs/sl_fits/imputations'))
+dir.create(here('intermediate_outputs/sl_fits/imputed_and_bootstrapped'))
 
 
 # setup for SL ------------------------------------------------------------
@@ -19,6 +19,11 @@ dir.create(here('intermediate_outputs/sl_fits/imputations'))
 options(future.globals.maxSize = Inf)
 
 # process data in advance for super learning ----------------------------------------------
+
+# climbqol_imputed <- climbqol_imputed[
+#   setdiff(
+#     1:nrow(climbqol_imputed),
+#     removed_for_lacking_discate_recoded), ]
 
 climbqol_imputed$id <- factor(climbqol$id)
 
@@ -201,7 +206,7 @@ mfis_overall <- fit_surface_group(
   group_label   = "MFIS - Overall"
 )
 
-saveRDS(mfis_overall$plot$data, here("intermediate_outputs/sl_fits/imputations", str_c(task_i, "-mfis_overall_sl.rds")))
+saveRDS(mfis_overall$plot$data, here("intermediate_outputs/sl_fits/imputed_and_bootstrapped", str_c(task_i, "-mfis_overall_sl.rds")))
 
 # male
 mfis_male <- fit_surface_group(
@@ -211,7 +216,7 @@ mfis_male <- fit_surface_group(
   bad_indices   = bad_indices,
   group_label   = "MFIS - Male"
 )
-saveRDS(mfis_male$plot$data, here("intermediate_outputs/sl_fits/imputations", str_c(task_i, "-mfis_male_sl.rds")))
+saveRDS(mfis_male$plot$data, here("intermediate_outputs/sl_fits/imputed_and_bootstrapped", str_c(task_i, "-mfis_male_sl.rds")))
 
 # female
 mfis_female <- fit_surface_group(
@@ -221,7 +226,7 @@ mfis_female <- fit_surface_group(
   bad_indices   = bad_indices,
   group_label   = "MFIS - Female"
 )
-saveRDS(mfis_female$plot$data, here("intermediate_outputs/sl_fits/imputations", str_c(task_i, "-mfis_female_sl.rds")))
+saveRDS(mfis_female$plot$data, here("intermediate_outputs/sl_fits/imputed_and_bootstrapped", str_c(task_i, "-mfis_female_sl.rds")))
 
 
 # primary & secondary progressive
@@ -235,7 +240,7 @@ mfis_prim_sec <- fit_surface_group(
   bad_indices   = bad_indices,
   group_label   = "MFIS - Primary & Secondary Progressive MS"
 )
-saveRDS(mfis_prim_sec$plot$data, here("intermediate_outputs/sl_fits/imputations", str_c(task_i, "-mfis_prim_sec_sl.rds")))
+saveRDS(mfis_prim_sec$plot$data, here("intermediate_outputs/sl_fits/imputed_and_bootstrapped", str_c(task_i, "-mfis_prim_sec_sl.rds")))
 
 # relapsing-remitting
 mfis_rrms <- fit_surface_group(
@@ -248,7 +253,7 @@ mfis_rrms <- fit_surface_group(
   bad_indices   = bad_indices,
   group_label   = "MFIS - Relapsing-Remitting MS"
 )
-saveRDS(mfis_rrms$plot$data, here("intermediate_outputs/sl_fits/imputations", str_c(task_i, "-mfis_rrms_sl.rds")))
+saveRDS(mfis_rrms$plot$data, here("intermediate_outputs/sl_fits/imputed_and_bootstrapped", str_c(task_i, "-mfis_rrms_sl.rds")))
 
 
 
@@ -280,7 +285,7 @@ cesd_overall <- fit_surface_group(
   group_label   = "CES-D - Overall"
 )
 
-saveRDS(cesd_overall$plot$data, here("intermediate_outputs/sl_fits/imputations", str_c(task_i, "-cesd_overall_sl.rds")))
+saveRDS(cesd_overall$plot$data, here("intermediate_outputs/sl_fits/imputed_and_bootstrapped", str_c(task_i, "-cesd_overall_sl.rds")))
 
 # male
 cesd_male <- fit_surface_group(
@@ -290,7 +295,7 @@ cesd_male <- fit_surface_group(
   bad_indices   = bad_indices,
   group_label   = "CES-D - Male"
 )
-saveRDS(cesd_male$plot$data, here("intermediate_outputs/sl_fits/imputations", str_c(task_i, "-cesd_male_sl.rds")))
+saveRDS(cesd_male$plot$data, here("intermediate_outputs/sl_fits/imputed_and_bootstrapped", str_c(task_i, "-cesd_male_sl.rds")))
 
 # female
 cesd_female <- fit_surface_group(
@@ -300,7 +305,7 @@ cesd_female <- fit_surface_group(
   bad_indices   = bad_indices,
   group_label   = "CES-D - Female"
 )
-saveRDS(cesd_female$plot$data, here("intermediate_outputs/sl_fits/imputations", str_c(task_i, "-cesd_female_sl.rds")))
+saveRDS(cesd_female$plot$data, here("intermediate_outputs/sl_fits/imputed_and_bootstrapped", str_c(task_i, "-cesd_female_sl.rds")))
 
 
 # primary & secondary progressive
@@ -314,7 +319,7 @@ cesd_prim_sec <- fit_surface_group(
   bad_indices   = bad_indices,
   group_label   = "CES-D - Primary & Secondary Progressive MS"
 )
-saveRDS(cesd_prim_sec$plot$data, here("intermediate_outputs/sl_fits/imputations", str_c(task_i, "-cesd_prim_sec_sl.rds")))
+saveRDS(cesd_prim_sec$plot$data, here("intermediate_outputs/sl_fits/imputed_and_bootstrapped", str_c(task_i, "-cesd_prim_sec_sl.rds")))
 
 
 # relapsing-remitting
@@ -328,5 +333,5 @@ cesd_rrms <- fit_surface_group(
   bad_indices   = bad_indices,
   group_label   = "CES-D - Relapsing-Remitting MS"
 )
-saveRDS(cesd_rrms$plot$data, here("intermediate_outputs/sl_fits/imputations", str_c(task_i, "-cesd_rrms_sl.rds")))
+saveRDS(cesd_rrms$plot$data, here("intermediate_outputs/sl_fits/imputed_and_bootstrapped", str_c(task_i, "-cesd_rrms_sl.rds")))
 

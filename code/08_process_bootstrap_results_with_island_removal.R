@@ -289,17 +289,19 @@ plot_surface_grid_2x2 <- function(measure, # 'mfis' or 'cesd'
   }, keys, titles, seq_along(keys))
 
   { p_list[[1]] + p_list[[2]] + p_list[[3]] + p_list[[4]] } +
-    plot_annotation(title = main_title, subtitle = subtitle) +
+    plot_annotation(title = main_title, subtitle = subtitle, tag_levels = 'A') +
     plot_layout(guides = "collect") &
     theme(legend.position = "bottom")
 }
+
+range(unlist(purrr::map(mfis_avg_plots, \(x) range(x@data$avg))))
 
 mfis_grid <- plot_surface_grid_2x2(
   measure = 'mfis',
   plots = mfis_avg_plots,
   keys = c("B", "C", "D", "E"),
-  titles = c("Male", "Female", "Progressive MS", "Relapsing MS"),
-  fill_limits = c(5, 45),
+  titles = c("Male", "Female", "Progressive", "Relapsing"),
+  fill_limits = c(8, 41),
   fill_name = "Predicted MFIS",
   ref_xlab = "Age",
   ref_ylab = "Years Since First Symptom",
@@ -351,13 +353,14 @@ cesd_avg_plots <- make_measure_panels(
 cesd_avg_combined <- combine_with_layout(cesd_avg_plots)
 
 
+range(unlist(purrr::map(cesd_avg_plots, \(x) range(x@data$avg))))
 
 cesd_grid <- plot_surface_grid_2x2(
   measure = 'cesd',
   plots = cesd_avg_plots,
   keys = c("B", "C", "D", "E"),
-  titles = c("Male", "Female", "Progressive MS", "Relapsing MS"),
-  fill_limits = c(5, 20),
+  titles = c("Male", "Female", "Progressive", "Relapsing"),
+  fill_limits = c(5, 16),
   fill_name = "Predicted CES-D",
   ref_xlab = "Age",
   ref_ylab = "Years Since First Symptom",

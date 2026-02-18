@@ -10,17 +10,26 @@ climbqol_prepped_for_table1 <- climbqol %>%
     edss_at_baseline = edss_at_baseline
   )
 
+.first_or_first_not_na <- function(x) {
+  if (all(is.na(x))) return(NA)
+  ifelse(!is.na(x[1]), x[1], x[which(!is.na(x))[1]])
+}
+
 # summarize to one record per participant
 climbqol_summary_for_table1 <- climbqol_prepped_for_table1 %>%
-  group_by(id, sex, race_desc, ethnicity_desc, birth_year, discate_desc) %>%
+  group_by(id) |> # , sex, race_desc, ethnicity_desc, birth_year, discate_desc) %>%
   summarize(
     age = min(age, na.rm = TRUE),
     time_since_first_symptom = min(time_since_first_symptom, na.rm = TRUE),
     n_measurements = n(),
     followup_years = time_length(interval(min(question_date), max(question_date)), "years"),
-    discate_recoded = discate_recoded[1],
-    edss_at_baseline = edss_at_baseline[1],
-    .groups = "drop"
+    discate_recoded = .first_or_first_not_na(discate_recoded),
+    edss_at_baseline = .first_or_first_not_na(edss_at_baseline),
+    .groups = "drop",
+    race_desc = .first_or_first_not_na(race_desc),
+    ethnicity_desc = .first_or_first_not_na(ethnicity_desc),
+    birth_year = .first_or_first_not_na(birth_year),
+    sex = .first_or_first_not_na(sex)
   )
 
 tbl1 <- climbqol_summary_for_table1 %>%

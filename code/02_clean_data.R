@@ -318,6 +318,8 @@ climbqol <- dplyr::mutate(
 
 # remove disease category at baseline == NA people ------------------------
 
+removed_for_lacking_discate_recoded <- which(
+  is.na(climbqol$discate_recoded))
 climbqol <- filter(climbqol, ! is.na(discate_recoded))
 
 
@@ -331,3 +333,11 @@ climbqol_baseline <- climbqol |> group_by(id) |>
 
 climbqol <- left_join(climbqol, climbqol_baseline)
 
+
+# Make sure we have climbqol mfis_missing_count
+# Count number of missing MFIS items per row
+# Vector of MFIS variable names
+mfis_vars <- paste0("mfis_", 1:21)
+climbqol$mfis_missing_count <- rowSums(is.na(climbqol[mfis_vars]))
+cesd_vars <- paste0("ces_d_", 1:20)
+climbqol$cesd_missing_count <- rowSums(is.na(climbqol[cesd_vars]))

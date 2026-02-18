@@ -155,8 +155,8 @@ completed_datasets <- lapply(1:imp$m, function(i) complete(imp, action = i))
 names(completed_datasets) <- paste0("imp", seq_len(imp$m))
 
 ## Done by hand: Save to project locally
-# saveRDS(imp,                here("intermediate_outputs/mi_mfis_cesd_mids_2lpmm.Rds"))
-# saveRDS(completed_datasets, here("intermediate_outputs/mi_mfis_cesd_completed_list_2lpmm.Rds"))
+saveRDS(imp,                here("intermediate_outputs/mi_mfis_cesd_mids_2lpmm.Rds"))
+saveRDS(completed_datasets, here("intermediate_outputs/mi_mfis_cesd_completed_list_2lpmm.Rds"))
 
 
 

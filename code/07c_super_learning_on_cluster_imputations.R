@@ -20,6 +20,11 @@ options(future.globals.maxSize = Inf)
 
 # process data in advance for super learning ----------------------------------------------
 
+climbqol_imputed <- climbqol_imputed[
+  setdiff(
+    1:nrow(climbqol_imputed),
+    removed_for_lacking_discate_recoded), ]
+
 climbqol_imputed$id <- factor(climbqol$id)
 
 # make sure to include missing item counts so we can filter for those who

@@ -30,7 +30,7 @@ slice_panel <- function(df_agg, fixed_var, fixed_target, xvar, tol = NULL) {
 # Read + aggregate predictions
 # ----------------------------
 
-read_group_files <- function(measure, group_key, dir = here("intermediate_outputs/sl_fits/imputations")) {
+read_group_files <- function(measure, group_key, dir = here("intermediate_outputs/sl_fits/imputed_and_bootstrapped")) {
   pat <- paste0("-", measure, "_", group_key, "_sl\\.rds$")
   files <- list.files(dir, pattern = pat, full.names = TRUE)
   if (length(files) == 0) stop("No files matched pattern: ", pat)
@@ -50,7 +50,7 @@ aggregate_surface <- function(df, pred_var) {
 }
 
 build_df_agg <- function(measure, pred_var,
-                         dir = here("intermediate_outputs/sl_fits/imputations")) {
+                         dir = here("intermediate_outputs/sl_fits/imputed_and_bootstrapped")) {
   df_prim_sec_raw <- read_group_files(measure, "prim_sec", dir = dir)
   df_rrms_raw     <- read_group_files(measure, "rrms",     dir = dir)
 
@@ -82,11 +82,11 @@ plot_panel <- function(df_slice, xvar,
     geom_line() +
     theme_bw() +
     scale_color_discrete(labels = c(
-      rrms = "Relapsing-Remitting MS",
+      rrms = "Relapsing MS",
       prim_sec = "Progressive MS"
     )) +
     scale_fill_discrete(labels = c(
-      rrms = "Relapsing-Remitting MS",
+      rrms = "Relapsing MS",
       prim_sec = "Progressive MS"
     )) +
     labs(
@@ -131,7 +131,10 @@ plot_4panel <- function(df_agg,
   g4 <- plot_panel(p_ysfs30, "age",                 t_ysfs30, ylab = paste0("Predicted ", outcome_label))
 
   # 2x2 with shared legend at bottom
-  (g1 + g2) / (g3 + g4) + plot_layout(guides = "collect") & theme(legend.position = "bottom")
+  (g1 + g2) / (g3 + g4) +
+    plot_layout(guides = "collect") &
+    plot_annotation(tag_levels = 'A') &
+    theme(legend.position = "bottom")
 }
 
 # ----------------------------
@@ -145,6 +148,13 @@ mfis_4panel
 
 ggsave("outputs/rrms_vs_primary_in_mfis.png",
        width = 12, height = 11, scale = .6)
+
+legend <- cowplot::get_legend(mfis_4panel)
+png(here("outputs/figure2_mfis_legend.png"), width=5.5, height=.5, units = 'in', res = 300)
+grid.newpage()
+grid.draw(legend)
+dev.off()
+
 
 # mfis_avg_plots$A is from 08d_process_bootstrap_results
 # { mfis_avg_plots$A +
@@ -162,4 +172,10 @@ cesd_4panel
 
 ggsave("outputs/rrms_vs_primary_in_cesd.png",
        width = 12, height = 11, scale = .6)
+
+legend <- cowplot::get_legend(cesd_4panel)
+png(here("outputs/figure4_cesd_legend.png"), width=5.5, height=.5, units = 'in', res = 300)
+grid.newpage()
+grid.draw(legend)
+dev.off()
 
