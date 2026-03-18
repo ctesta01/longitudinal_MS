@@ -148,12 +148,23 @@ mfis_4panel
 
 ggsave("outputs/rrms_vs_primary_in_mfis.png",
        width = 12, height = 11, scale = .6)
+ggsave("outputs/rrms_vs_primary_in_mfis.tiff",
+       width = 12, height = 11, scale = .6)
+
 
 legend <- cowplot::get_legend(mfis_4panel)
 png(here("outputs/figure2_mfis_legend.png"), width=5.5, height=.5, units = 'in', res = 300)
 grid.newpage()
 grid.draw(legend)
 dev.off()
+
+Cairo::CairoTIFF(
+  file = here("outputs/figure1_cesd_legend.tiff"),
+  width = 6, height = .5, units = 'in', dpi = 300)
+grid.newpage()
+grid.draw(legend)
+dev.off()
+
 
 
 # mfis_avg_plots$A is from 08d_process_bootstrap_results
@@ -173,9 +184,18 @@ cesd_4panel
 ggsave("outputs/rrms_vs_primary_in_cesd.png",
        width = 12, height = 11, scale = .6)
 
+ggsave("outputs/rrms_vs_primary_in_cesd.tiff",
+       width = 12, height = 11, scale = .6)
+
 legend <- cowplot::get_legend(cesd_4panel)
 png(here("outputs/figure4_cesd_legend.png"), width=5.5, height=.5, units = 'in', res = 300)
 grid.newpage()
 grid.draw(legend)
 dev.off()
 
+Cairo::CairoTIFF(
+  file = here("outputs/figure4_cesd_legend.tiff"),
+  width = 6, height = .5, units = 'in', dpi = 300)
+grid.newpage()
+grid.draw(legend)
+dev.off()

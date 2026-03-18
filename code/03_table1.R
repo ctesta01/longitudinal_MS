@@ -1,10 +1,9 @@
 climbqol_prepped_for_table1 <- climbqol %>%
   mutate(
-    dob = as.Date(dob),
+    dob = dob_ymd,
     # make a Date for first symptom
-    firstsymp_date = make_date(firstsymp_year, ifelse(is.na(firstsymp_month), 6, firstsymp_month), 15),
     age = time_length(interval(dob, question_date), "years"),
-    birth_year = year(dob),
+    birth_year = year(dob_ymd),
     time_since_first_symptom = time_length(interval(firstsymp_date, question_date), "years"),
     discate_recoded = discate_recoded,
     edss_at_baseline = edss_at_baseline

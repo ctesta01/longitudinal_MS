@@ -270,6 +270,23 @@ ids_for_removal <- c(17554684, 19606508, 20185120)
 climbqol <- dplyr::filter(climbqol, ! id %in% ids_for_removal)
 
 
+# remove participants who were RIS, Suspected MS
+climbqol <- dplyr::filter(climbqol, ! discate_desc %in% c('RIS - Clinically silent MS', 'Suspected MS'))
+
+
+# recode one Progressive/Relapsing patient  -------------------------------
+
+# patient 17103730 had their first visit coded as Progressive Relapsing MS
+# by an "Unknown provider" while their subsequent two visits were coded
+# as Relapsing-Remitting MS by a more senior provider.
+#
+# As such, we decided to code them as Relapsing-Remitting in our analysis
+climbqol[climbqol$id == 17103730 &
+           climbqol$discate_desc == 'Progressive Relapsing MS',
+         'discate_desc'] <- 'Relapsing-Remitting MS'
+
+
+
 # recode disease description according to first visit ---------------------
 ##
 ## this has some exceptions for people who were first classified as Suspected MS,
@@ -279,8 +296,8 @@ climbqol_first_visit_discate <-
   climbqol |> dplyr::select(id, question_date, discate_desc) |>
   dplyr::mutate(
     discate_desc = case_when(
-      discate_desc %in% c('Suspected MS', 'Demyelinating Disease', 'RIS - Clinically silent MS',
-                          'Clinically Isolated Syndrome') ~ 'Progressive MS',
+      discate_desc %in% c('Clinically Isolated Syndrome') ~ 'Relapsing MS',
+      discate_desc %in% c('Relapsing-Remitting MS') ~ 'Relapsing MS',
       TRUE ~ discate_desc)) |>
   dplyr::group_by(id) |>
   dplyr::filter(! is.na(discate_desc)) |>

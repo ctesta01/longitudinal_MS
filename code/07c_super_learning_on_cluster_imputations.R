@@ -20,12 +20,7 @@ options(future.globals.maxSize = Inf)
 
 # process data in advance for super learning ----------------------------------------------
 
-climbqol_imputed <- climbqol_imputed[
-  setdiff(
-    1:nrow(climbqol_imputed),
-    removed_for_lacking_discate_recoded), ]
-
-climbqol_imputed$id <- factor(climbqol$id)
+climbqol_imputed$id <- factor(climbqol_imputed$id)
 
 # make sure to include missing item counts so we can filter for those who
 # weren't originally missing more than 5 items
@@ -33,7 +28,6 @@ climbqol_imputed$cesd_missing_count <- climbqol_orig$cesd_missing_count
 climbqol_imputed$mfis_missing_count <- climbqol_orig$mfis_missing_count
 
 # make sure we have disease category
-# TODO: this should have been in the imputation model
 climbqol_imputed$discate_desc <- climbqol_orig$discate_desc
 climbqol_imputed$discate_recoded <- climbqol_orig$discate_recoded
 climbqol_imputed <- mutate(
@@ -231,7 +225,7 @@ mfis_prim_sec <- fit_surface_group(
   outcome_total = "mfis_total",
   grid_base     = grid_base,
   bad_indices   = bad_indices,
-  group_label   = "MFIS - Primary & Secondary Progressive MS"
+  group_label   = "MFIS - Progressive MS"
 )
 saveRDS(mfis_prim_sec$plot$data, here("intermediate_outputs/sl_fits/imputations", str_c(task_i, "-mfis_prim_sec_sl.rds")))
 
@@ -239,12 +233,12 @@ saveRDS(mfis_prim_sec$plot$data, here("intermediate_outputs/sl_fits/imputations"
 mfis_rrms <- fit_surface_group(
   data = filter(
     climbqol_for_mfis_sl,
-    discate_recoded == "Relapsing-Remitting MS"
+    discate_recoded == "Relapsing MS"
   ),
   outcome_total = "mfis_total",
   grid_base     = grid_base,
   bad_indices   = bad_indices,
-  group_label   = "MFIS - Relapsing-Remitting MS"
+  group_label   = "MFIS - Relapsing MS"
 )
 saveRDS(mfis_rrms$plot$data, here("intermediate_outputs/sl_fits/imputations", str_c(task_i, "-mfis_rrms_sl.rds")))
 
@@ -310,7 +304,7 @@ cesd_prim_sec <- fit_surface_group(
   outcome_total = "ces_d_total",
   grid_base     = grid_base,
   bad_indices   = bad_indices,
-  group_label   = "CES-D - Primary & Secondary Progressive MS"
+  group_label   = "CES-D - Progressive MS"
 )
 saveRDS(cesd_prim_sec$plot$data, here("intermediate_outputs/sl_fits/imputations", str_c(task_i, "-cesd_prim_sec_sl.rds")))
 
@@ -319,12 +313,12 @@ saveRDS(cesd_prim_sec$plot$data, here("intermediate_outputs/sl_fits/imputations"
 cesd_rrms <- fit_surface_group(
   data = filter(
     climbqol_for_cesd_sl,
-    discate_desc == "Relapsing-Remitting MS"
+    discate_recoded == "Relapsing MS"
   ),
   outcome_total = "ces_d_total",
   grid_base     = grid_base,
   bad_indices   = bad_indices,
-  group_label   = "CES-D - Relapsing-Remitting MS"
+  group_label   = "CES-D - Relapsing MS"
 )
 saveRDS(cesd_rrms$plot$data, here("intermediate_outputs/sl_fits/imputations", str_c(task_i, "-cesd_rrms_sl.rds")))
 

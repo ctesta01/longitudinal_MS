@@ -1,127 +1,129 @@
+# Defunct Version:
+#
 # numerical / tabular results ---------------------------------------------
-
-
-# one set of results we want to provide is for a selection of four "typical" patients
-# (Age 20, Disease Duration: 2 yrs)
-# (Age 40, Disease Duration: 2 yrs)
-# (Age 40, Disease Duration: 15 yrs)
-# (Age 60, Disease Duration: 15 yrs)
-
-mfis_example_grid_results <- data.frame(
-  id = rep(0, 4),
-  age = c(20, 40, 40, 60),
-  time_since_firstsymp = c(2, 2, 15, 15),
-  mfis_total = rep(NA, 4)) # id and mfis_total are empty columns so super_learner doesn't throw an error
-
-mfis_overall <- readRDS(here("intermediate_outputs/sl_fits/mfis_overall_sl.rds"))
-mfis_male <- readRDS(here("intermediate_outputs/sl_fits/mfis_male_sl.rds"))
-mfis_female <- readRDS(here("intermediate_outputs/sl_fits/mfis_female_sl.rds"))
-mfis_prim_sec <- readRDS(here("intermediate_outputs/sl_fits/mfis_prim_sec_sl.rds"))
-mfis_rrms <- readRDS(here("intermediate_outputs/sl_fits/mfis_rrms_sl.rds"))
-
-mfis_example_grid_results$mfis_overall_predicted <- mfis_overall$fit$predict(mfis_example_grid_results)
-mfis_example_grid_results$mfis_male_predicted <- mfis_male$fit$predict(mfis_example_grid_results)
-mfis_example_grid_results$mfis_female_predicted <- mfis_female$fit$predict(mfis_example_grid_results)
-mfis_example_grid_results$mfis_prim_sec_predicted <- mfis_prim_sec$fit$predict(mfis_example_grid_results)
-mfis_example_grid_results$mfis_rrms_predicted <- mfis_rrms$fit$predict(mfis_example_grid_results)
-mfis_example_grid_results <- dplyr::select(mfis_example_grid_results, -mfis_total, -id) # remove id, mfis_total NA column
-
-mfis_example_grid_results
-
-gt_mfis_example_grid_results <- gt(mfis_example_grid_results) |>
-  fmt_number(decimals = 1)
-
-gtsave(gt_mfis_example_grid_results, "outputs/mfis_example_grid_results.docx")
-
-cesd_example_grid_results <- data.frame(
-  id = rep(0, 4),
-  age = c(20, 40, 40, 60),
-  time_since_firstsymp = c(2, 2, 15, 15),
-  ces_d_total = rep(NA, 4)) # id and cesd_total are empty columns so super_learner doesn't throw an error
-
-cesd_overall <- readRDS(here("intermediate_outputs/sl_fits/cesd_overall_sl.rds"))
-cesd_male <- readRDS(here("intermediate_outputs/sl_fits/cesd_male_sl.rds"))
-cesd_female <- readRDS(here("intermediate_outputs/sl_fits/cesd_female_sl.rds"))
-cesd_prim_sec <- readRDS(here("intermediate_outputs/sl_fits/cesd_prim_sec_sl.rds"))
-cesd_rrms <- readRDS(here("intermediate_outputs/sl_fits/cesd_rrms_sl.rds"))
-
-
-cesd_example_grid_results$cesd_overall_predicted <- cesd_overall$fit$predict(cesd_example_grid_results)
-cesd_example_grid_results$cesd_male_predicted <- cesd_male$fit$predict(cesd_example_grid_results)
-cesd_example_grid_results$cesd_female_predicted <- cesd_female$fit$predict(cesd_example_grid_results)
-cesd_example_grid_results$cesd_prim_sec_predicted <- cesd_prim_sec$fit$predict(cesd_example_grid_results)
-cesd_example_grid_results$cesd_rrms_predicted <- cesd_rrms$fit$predict(cesd_example_grid_results)
-cesd_example_grid_results <- dplyr::select(cesd_example_grid_results, -ces_d_total, -id) # remove id, cesd_total NA column
-
-cesd_example_grid_results
-
-gt_cesd_example_grid_results <- gt(cesd_example_grid_results) |>
-  fmt_number(decimals = 1)
-
-gtsave(gt_cesd_example_grid_results, "outputs/cesd_example_grid_results.docx")
-
-
-# worst off CES-D
-
-which(cesd_overall$plot@data$ces_d_total_pred == max(cesd_overall$plot@data$ces_d_total_pred))
-#> 1
-head(cesd_overall$plot@data)
-
-# worst off CES-D male
-
-# retry with cesd_avg_plot
-worst_off_CESD_male <- which(cesd_avg_plots$B@data$avg == max(cesd_avg_plots$B@data$avg))
-cesd_avg_plots$B@data[worst_off_CESD_male,]
-
-cesd_avg_plots$B
-
-
-
-worst_off_CESD_male <- which(cesd_male$plot@data$ces_d_total_pred == max(cesd_male$plot@data$ces_d_total_pred))
-cesd_male$plot@data[worst_off_CESD_male,]
-#> 1
-
-# worst off CES-D female
-worst_off_CESD_female <- which(cesd_female$plot@data$ces_d_total_pred == max(cesd_female$plot@data$ces_d_total_pred))
-cesd_female$plot@data[worst_off_CESD_female, ]
-
-# worst off CES-D progressive
-worst_off_CESD_prim_sec <- which(cesd_prim_sec$plot@data$ces_d_total_pred == max(cesd_prim_sec$plot@data$ces_d_total_pred))
-cesd_prim_sec$plot@data[worst_off_CESD_prim_sec, ]
-# age 27.7, years since first symptom 12.5
-
-# worst off CES-D RR
-worst_off_CESD_RR <- which(cesd_rrms$plot@data$ces_d_total_pred == max(cesd_rrms$plot@data$ces_d_total_pred))
-cesd_prim_sec$plot@data[worst_off_CESD_RR, ]
-# age 21.1, time since first symptom 0.06
-
-
-# worst off MFIS
-worst_off_MFIS_overall <- which(mfis_overall$plot@data$mfis_total_pred == max(mfis_overall$plot@data$mfis_total_pred))
-mfis_overall$plot@data[worst_off_MFIS_overall,]
-# age: 65.47157, time since first symptom 6.17274, MFIS: 30.59199
-
-# worst off MFIS - male
-worst_off_mfis_male <- which(mfis_male$plot@data$mfis_total_pred == max(mfis_male$plot@data$mfis_total_pred))
-mfis_male$plot@data[worst_off_mfis_male,]
-# age 65.2, time since first symptom 30.3, MFIS: 32.1
-
-# worst off MFIS - female
-worst_off_mfis_female <- which(mfis_female$plot@data$mfis_total_pred == max(mfis_female$plot@data$mfis_total_pred))
-mfis_female$plot@data[worst_off_mfis_female,]
-# age 63, time since first symptom 5.4, MFIS: 31.2
-
-
-# worst off MFIS - progressive
-worst_off_mfis_prim_sec <- which(mfis_prim_sec$plot@data$mfis_total_pred == max(mfis_prim_sec$plot@data$mfis_total_pred))
-mfis_prim_sec$plot@data[worst_off_mfis_prim_sec,]
-#> age 25.5, time since: 10.7, MFIS: 46.6
-
-# worst off MFIS - RR
-worst_off_mfis_rrms <- which(mfis_rrms$plot@data$mfis_total_pred == max(mfis_rrms$plot@data$mfis_total_pred))
-mfis_rrms$plot@data[worst_off_mfis_rrms,]
-#> age: 58.6, time since: 1.8, MFIS: 28
-
+#
+#
+# # one set of results we want to provide is for a selection of four "typical" patients
+# # (Age 20, Disease Duration: 2 yrs)
+# # (Age 40, Disease Duration: 2 yrs)
+# # (Age 40, Disease Duration: 15 yrs)
+# # (Age 60, Disease Duration: 15 yrs)
+#
+# mfis_example_grid_results <- data.frame(
+#   id = rep(0, 4),
+#   age = c(20, 40, 40, 60),
+#   time_since_firstsymp = c(2, 2, 15, 15),
+#   mfis_total = rep(NA, 4)) # id and mfis_total are empty columns so super_learner doesn't throw an error
+#
+# mfis_overall <- readRDS(here("intermediate_outputs/sl_fits/mfis_overall_sl.rds"))
+# mfis_male <- readRDS(here("intermediate_outputs/sl_fits/mfis_male_sl.rds"))
+# mfis_female <- readRDS(here("intermediate_outputs/sl_fits/mfis_female_sl.rds"))
+# mfis_prim_sec <- readRDS(here("intermediate_outputs/sl_fits/mfis_prim_sec_sl.rds"))
+# mfis_rrms <- readRDS(here("intermediate_outputs/sl_fits/mfis_rrms_sl.rds"))
+#
+# mfis_example_grid_results$mfis_overall_predicted <- mfis_overall$fit$predict(mfis_example_grid_results)
+# mfis_example_grid_results$mfis_male_predicted <- mfis_male$fit$predict(mfis_example_grid_results)
+# mfis_example_grid_results$mfis_female_predicted <- mfis_female$fit$predict(mfis_example_grid_results)
+# mfis_example_grid_results$mfis_prim_sec_predicted <- mfis_prim_sec$fit$predict(mfis_example_grid_results)
+# mfis_example_grid_results$mfis_rrms_predicted <- mfis_rrms$fit$predict(mfis_example_grid_results)
+# mfis_example_grid_results <- dplyr::select(mfis_example_grid_results, -mfis_total, -id) # remove id, mfis_total NA column
+#
+# mfis_example_grid_results
+#
+# gt_mfis_example_grid_results <- gt(mfis_example_grid_results) |>
+#   fmt_number(decimals = 1)
+#
+# gtsave(gt_mfis_example_grid_results, "outputs/mfis_example_grid_results.docx")
+#
+# cesd_example_grid_results <- data.frame(
+#   id = rep(0, 4),
+#   age = c(20, 40, 40, 60),
+#   time_since_firstsymp = c(2, 2, 15, 15),
+#   ces_d_total = rep(NA, 4)) # id and cesd_total are empty columns so super_learner doesn't throw an error
+#
+# cesd_overall <- readRDS(here("intermediate_outputs/sl_fits/cesd_overall_sl.rds"))
+# cesd_male <- readRDS(here("intermediate_outputs/sl_fits/cesd_male_sl.rds"))
+# cesd_female <- readRDS(here("intermediate_outputs/sl_fits/cesd_female_sl.rds"))
+# cesd_prim_sec <- readRDS(here("intermediate_outputs/sl_fits/cesd_prim_sec_sl.rds"))
+# cesd_rrms <- readRDS(here("intermediate_outputs/sl_fits/cesd_rrms_sl.rds"))
+#
+#
+# cesd_example_grid_results$cesd_overall_predicted <- cesd_overall$fit$predict(cesd_example_grid_results)
+# cesd_example_grid_results$cesd_male_predicted <- cesd_male$fit$predict(cesd_example_grid_results)
+# cesd_example_grid_results$cesd_female_predicted <- cesd_female$fit$predict(cesd_example_grid_results)
+# cesd_example_grid_results$cesd_prim_sec_predicted <- cesd_prim_sec$fit$predict(cesd_example_grid_results)
+# cesd_example_grid_results$cesd_rrms_predicted <- cesd_rrms$fit$predict(cesd_example_grid_results)
+# cesd_example_grid_results <- dplyr::select(cesd_example_grid_results, -ces_d_total, -id) # remove id, cesd_total NA column
+#
+# cesd_example_grid_results
+#
+# gt_cesd_example_grid_results <- gt::gt(cesd_example_grid_results) |>
+#   gt::fmt_number(decimals = 1)
+#
+# gtsave(gt_cesd_example_grid_results, "outputs/cesd_example_grid_results.docx")
+#
+#
+# # worst off CES-D
+#
+# which(cesd_overall$plot@data$ces_d_total_pred == max(cesd_overall$plot@data$ces_d_total_pred))
+# #> 1
+# head(cesd_overall$plot@data)
+#
+# # worst off CES-D male
+#
+# # retry with cesd_avg_plot
+# worst_off_CESD_male <- which(cesd_avg_plots$B@data$avg == max(cesd_avg_plots$B@data$avg))
+# cesd_avg_plots$B@data[worst_off_CESD_male,]
+#
+# cesd_avg_plots$B
+#
+#
+#
+# worst_off_CESD_male <- which(cesd_male$plot@data$ces_d_total_pred == max(cesd_male$plot@data$ces_d_total_pred))
+# cesd_male$plot@data[worst_off_CESD_male,]
+# #> 1
+#
+# # worst off CES-D female
+# worst_off_CESD_female <- which(cesd_female$plot@data$ces_d_total_pred == max(cesd_female$plot@data$ces_d_total_pred))
+# cesd_female$plot@data[worst_off_CESD_female, ]
+#
+# # worst off CES-D progressive
+# worst_off_CESD_prim_sec <- which(cesd_prim_sec$plot@data$ces_d_total_pred == max(cesd_prim_sec$plot@data$ces_d_total_pred))
+# cesd_prim_sec$plot@data[worst_off_CESD_prim_sec, ]
+# # age 27.7, years since first symptom 12.5
+#
+# # worst off CES-D RR
+# worst_off_CESD_RR <- which(cesd_rrms$plot@data$ces_d_total_pred == max(cesd_rrms$plot@data$ces_d_total_pred))
+# cesd_prim_sec$plot@data[worst_off_CESD_RR, ]
+# # age 21.1, time since first symptom 0.06
+#
+#
+# # worst off MFIS
+# worst_off_MFIS_overall <- which(mfis_overall$plot@data$mfis_total_pred == max(mfis_overall$plot@data$mfis_total_pred))
+# mfis_overall$plot@data[worst_off_MFIS_overall,]
+# # age: 65.47157, time since first symptom 6.17274, MFIS: 30.59199
+#
+# # worst off MFIS - male
+# worst_off_mfis_male <- which(mfis_male$plot@data$mfis_total_pred == max(mfis_male$plot@data$mfis_total_pred))
+# mfis_male$plot@data[worst_off_mfis_male,]
+# # age 65.2, time since first symptom 30.3, MFIS: 32.1
+#
+# # worst off MFIS - female
+# worst_off_mfis_female <- which(mfis_female$plot@data$mfis_total_pred == max(mfis_female$plot@data$mfis_total_pred))
+# mfis_female$plot@data[worst_off_mfis_female,]
+# # age 63, time since first symptom 5.4, MFIS: 31.2
+#
+#
+# # worst off MFIS - progressive
+# worst_off_mfis_prim_sec <- which(mfis_prim_sec$plot@data$mfis_total_pred == max(mfis_prim_sec$plot@data$mfis_total_pred))
+# mfis_prim_sec$plot@data[worst_off_mfis_prim_sec,]
+# #> age 25.5, time since: 10.7, MFIS: 46.6
+#
+# # worst off MFIS - RR
+# worst_off_mfis_rrms <- which(mfis_rrms$plot@data$mfis_total_pred == max(mfis_rrms$plot@data$mfis_total_pred))
+# mfis_rrms$plot@data[worst_off_mfis_rrms,]
+# #> age: 58.6, time since: 1.8, MFIS: 28
+#
 
 # revised
 

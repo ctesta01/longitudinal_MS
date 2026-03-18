@@ -205,7 +205,7 @@ mfis_ci_fig <- plot_ci_4panel(
   slices = mfis_slices,
   outcome_label = "MFIS",
   yvar = "mfis_avg_line",
-  ylim = c(18.25, 31.5)
+  ylim = c(18.25, 33.5)
 )
 
 mfis_avg_plots$A@data <- mfis_avg_plots$A@data[
@@ -230,9 +230,28 @@ ggsave(
   "outputs/mfis_overall_with_uncertainty_4panel_crosssections.png",
   width = 12, height = 6, scale = 0.9
 )
+ggsave(
+  "outputs/mfis_overall_with_uncertainty_4panel_crosssections.tiff",
+  width = 12, height = 6, scale = 0.9
+)
+
+# export::graph2eps(
+#   x = mfis_avg_plt + mfis_ci_fig,
+#   file = "outputs/mfis_overall_with_uncertainty_4panel_crosssections.eps",
+#   width = 12/0.9, height = 6/0.9, fallback_resolution = 600
+# )
+
 
 legend <- cowplot::get_legend(mfis_avg_plt)
 png(here("outputs/figure3_mfis_legend.png"), width=3, height=.5, units = 'in', res = 300)
+grid.newpage()
+grid.draw(legend)
+dev.off()
+
+
+Cairo::CairoTIFF(
+  file = here("outputs/figure3_mfis_legend.tiff"),
+  width = 3.5, height = .5, units = 'in', dpi = 300)
 grid.newpage()
 grid.draw(legend)
 dev.off()
@@ -266,7 +285,7 @@ cesd_ci_fig <- plot_ci_4panel(
   slices = cesd_slices,
   outcome_label = "CES-D",
   yvar = "cesd_avg_line",
-  ylim = c(7.5, 12)
+  ylim = c(6.5, 12)
 )
 
 cesd_avg_plots$A@data <- cesd_avg_plots$A@data[
@@ -291,9 +310,22 @@ ggsave(
   "outputs/cesd_overall_with_uncertainty_4panel_crosssections.png",
   width = 12, height = 6, scale = 0.9
 )
+ggsave(
+  "outputs/cesd_overall_with_uncertainty_4panel_crosssections.tiff",
+  width = 12, height = 6, scale = 0.9
+)
+
 
 legend <- cowplot::get_legend(cesd_avg_plt)
 png(here("outputs/figure1_cesd_legend.png"), width=3.5, height=.5, units = 'in', res = 300)
 grid.newpage()
 grid.draw(legend)
 dev.off()
+
+Cairo::CairoTIFF(
+  file = here("outputs/figure1_cesd_legend.tiff"),
+  width = 4, height = .5, units = 'in', dpi = 300)
+grid.newpage()
+grid.draw(legend)
+dev.off()
+

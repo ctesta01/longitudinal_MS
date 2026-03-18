@@ -73,7 +73,7 @@ gt_cesd_missing_summary <- cesd_missing_summary |> gt::gt() |>
     use_seps = TRUE
   )
 
-gt_cesd_missing_summary |> gtsave("outputs/cesd_missingness_summary.docx")
+# gt_cesd_missing_summary |> gtsave("outputs/cesd_missingness_summary.docx")
 
 # MFIS Version:
 
@@ -96,22 +96,22 @@ mfis_missing_summary <- data.frame(
 mfis_missing_summary$percent <- 100 * mfis_missing_summary$N / sum(mfis_missing_summary$N)
 
 gt_mfis_missing_summary <- mfis_missing_summary |> gt::gt() |>
-  cols_label(
+  gt::cols_label(
     missing_items = "N of Missing MFIS Items (out of 21)",
     N = "N of Observations",
     percent = "Percent"
   ) |>
-  fmt_number(
+  gt::fmt_number(
     columns = percent,
     decimals = 1
   ) |>
-  fmt_number(
+  gt::fmt_number(
     columns = N,
     decimals = 0,
     use_seps = TRUE
   )
 
-gt_mfis_missing_summary |> gtsave("outputs/mfis_missingness_summary.docx")
+# gt_mfis_missing_summary |> gtsave("outputs/mfis_missingness_summary.docx")
 
 
 # what happened to the 7 RIS, suspected, demyelinating patients --------
@@ -130,11 +130,56 @@ gt_mfis_missing_summary |> gtsave("outputs/mfis_missingness_summary.docx")
 
 # how many people really had no disease category at baseline --------------
 
+# climbqol |>
+#   group_by(id) |>
+#   arrange(question_date) |>
+#   slice_head(n = 1) |>
+#   ungroup() |>
+#   filter(is.na(discate_desc)) |>
+#   select(id, discate_desc) |>
+#   View()
+
+
+# visualize patient trajectories
+# climbqol |>
+#   ggplot(aes(
+#     x = age,
+#     y = time_since_firstsymp,
+#     group = factor(id),
+#     color = ces_d_total)) +
+#   geom_density2d() +
+#   geom_point(size = .5, alpha = .5) +
+#   scale_color_viridis_c() +
+#   facet_wrap(~discate_desc) +
+#   theme_bw()
+#
+#
+# climbqol |>
+#   ggplot(aes(
+#     x = age,
+#     y = time_since_firstsymp,
+#     group = factor(id),
+#     color = mfis_total)) +
+#   geom_density2d() +
+#   geom_point(size = .5, alpha = .5) +
+#   scale_color_viridis_c() +
+#   facet_wrap(~discate_desc) +
+#   theme_bw()
+
+
+
+# difference in EDSS in first 5 years of disease symptoms
+#
 climbqol |>
-  group_by(id) |>
-  arrange(question_date) |>
-  slice_head(n = 1) |>
-  ungroup() |>
-  filter(is.na(discate_desc)) |>
-  select(id, discate_desc) |>
-  View()
+  filter(time_since_firstsymp <= 5) |>
+  select(edss, discate_recoded) |>
+  group_by(discate_recoded) |>
+  summarize(mean_edss = mean(edss, na.rm=TRUE),
+            sd_edss = sd(edss, na.rm=TRUE))
+
+climbqol |>
+  filter(time_since_firstsymp <= 5) |>
+  wilcox.test(formula = edss ~ discate_recoded, data = _, exact = FALSE)
+
+
+

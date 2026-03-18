@@ -20,12 +20,7 @@ options(future.globals.maxSize = Inf)
 
 # process data in advance for super learning ----------------------------------------------
 
-# climbqol_imputed <- climbqol_imputed[
-#   setdiff(
-#     1:nrow(climbqol_imputed),
-#     removed_for_lacking_discate_recoded), ]
-
-climbqol_imputed$id <- factor(climbqol$id)
+climbqol_imputed$id <- factor(climbqol_imputed$id)
 
 # make sure to include missing item counts so we can filter for those who
 # weren't originally missing more than 5 items
@@ -42,13 +37,16 @@ climbqol_imputed <- mutate(
   discate_recoded = forcats::fct_na_value_to_level(discate_recoded, level = 'Unknown/Missing')
 )
 
-climbqol_imputed <- climbqol_imputed[sample.int(
-  n = nrow(climbqol_imputed),
-  size = nrow(climbqol_imputed),
-  replace = TRUE
-), ]
+# bootstrap resampling
+ids <- unique(climbqol_imputed$id)
+n_ids <- length(ids)
+boot_ids <- sample(ids, size = n_ids, replace = TRUE)
 
-
+climbqol_imputed <- dplyr::bind_rows(
+  lapply(boot_ids, function(i) {
+    climbqol_imputed[climbqol_imputed$id == i, ]
+  })
+)
 
 # common methods for super learning and results ---------------------------
 
@@ -246,12 +244,12 @@ saveRDS(mfis_prim_sec$plot$data, here("intermediate_outputs/sl_fits/imputed_and_
 mfis_rrms <- fit_surface_group(
   data = filter(
     climbqol_for_mfis_sl,
-    discate_recoded == "Relapsing-Remitting MS"
+    discate_recoded == "Relapsing MS"
   ),
   outcome_total = "mfis_total",
   grid_base     = grid_base,
   bad_indices   = bad_indices,
-  group_label   = "MFIS - Relapsing-Remitting MS"
+  group_label   = "MFIS - Relapsing MS"
 )
 saveRDS(mfis_rrms$plot$data, here("intermediate_outputs/sl_fits/imputed_and_bootstrapped", str_c(task_i, "-mfis_rrms_sl.rds")))
 
@@ -326,12 +324,12 @@ saveRDS(cesd_prim_sec$plot$data, here("intermediate_outputs/sl_fits/imputed_and_
 cesd_rrms <- fit_surface_group(
   data = filter(
     climbqol_for_cesd_sl,
-    discate_desc == "Relapsing-Remitting MS"
+    discate_recoded == "Relapsing MS"
   ),
   outcome_total = "ces_d_total",
   grid_base     = grid_base,
   bad_indices   = bad_indices,
-  group_label   = "CES-D - Relapsing-Remitting MS"
+  group_label   = "CES-D - Relapsing MS"
 )
 saveRDS(cesd_rrms$plot$data, here("intermediate_outputs/sl_fits/imputed_and_bootstrapped", str_c(task_i, "-cesd_rrms_sl.rds")))
 

@@ -54,7 +54,10 @@ read_and_aggregate_surface <- function(files, pred_col) {
     dplyr::group_by(age, time_since_firstsymp) %>%
     dplyr::summarize(
       n   = dplyr::n(),
-      avg = mean(.data[[pred_col]], na.rm = TRUE),
+      prop_missing = sum(is.na(.data[[pred_col]])) / dplyr::n(),
+      avg = dplyr::if_else(prop_missing < .1,
+                           mean(.data[[pred_col]], na.rm = TRUE),
+                           NA_real_),
       sd  = sd(.data[[pred_col]],  na.rm = TRUE),
       .groups = "drop"
     )
@@ -301,13 +304,18 @@ mfis_grid <- plot_surface_grid_2x2(
   plots = mfis_avg_plots,
   keys = c("B", "C", "D", "E"),
   titles = c("Male", "Female", "Progressive", "Relapsing"),
-  fill_limits = c(8, 41),
+  fill_limits = c(18, 41),
   fill_name = "Predicted MFIS",
   ref_xlab = "Age",
   ref_ylab = "Years Since First Symptom",
   main_title = "Predicted Fatigue Outcomes (MFIS)",
   subtitle = "For Male, Female, Progressive, and Relapsing Study Participants"
 )
+
+# mfis_grid[[3]]@data <-
+#   mfis_grid[[3]]@data[!outside_of_bulk_of_support_hdr(mfis_grid[[3]]@data, {
+#     climbqol |> filter(discate_recoded == 'Progressive MS')
+#   }), ]
 
 mfis_grid
 
@@ -320,6 +328,15 @@ ggsave(
   height = 11,
   scale = .6
 )
+
+ggsave(
+  "outputs/imputed_bootstrapped_mfis.tiff",
+  mfis_grid,
+  width = 12,
+  height = 11,
+  scale = .6
+)
+
 
 
 mfis_sd_plots <- make_measure_panels(
@@ -337,6 +354,14 @@ ggsave(
   height = 5,
   scale = 1.4
 )
+ggsave(
+  "outputs/mfis_imp_boot_sd.tiff",
+  mfis_sd_combined,
+  width = 12,
+  height = 5,
+  scale = 1.4
+)
+
 
 # ------------------------------------------------------------------
 # CESD
@@ -360,7 +385,7 @@ cesd_grid <- plot_surface_grid_2x2(
   plots = cesd_avg_plots,
   keys = c("B", "C", "D", "E"),
   titles = c("Male", "Female", "Progressive", "Relapsing"),
-  fill_limits = c(5, 16),
+  fill_limits = c(6, 17),
   fill_name = "Predicted CES-D",
   ref_xlab = "Age",
   ref_ylab = "Years Since First Symptom",
@@ -379,6 +404,13 @@ ggsave(
   height = 11,
   scale = .6
 )
+ggsave(
+  "outputs/imputed_bootstrapped_cesd.tiff",
+  cesd_grid,
+  width = 12,
+  height = 11,
+  scale = .6
+)
 
 
 cesd_sd_plots <- make_measure_panels(
@@ -391,6 +423,13 @@ cesd_sd_combined <- combine_with_layout(cesd_sd_plots)
 
 ggsave(
   "outputs/cesd_imp_boot_sd.png",
+  cesd_sd_combined,
+  width = 12,
+  height = 5,
+  scale = 1.4
+)
+ggsave(
+  "outputs/cesd_imp_boot_sd.tiff",
   cesd_sd_combined,
   width = 12,
   height = 5,
