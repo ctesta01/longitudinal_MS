@@ -4,3 +4,4 @@
 .Ruserdata
 data/**
 data/*
+code/sbatch-out/**
